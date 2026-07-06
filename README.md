@@ -1,6 +1,6 @@
 # Containerized Agent Workstation Orchestrator
 
-A high-performance, single-port multi-agent developer workbench featuring real-time task pipelines, MCP (Model Context Protocol) server routing, automated handoffs, and an interactive system observability dashboard with chaos engineering stress simulations.
+A high-performance, single-port multi-agent developer workbench featuring real-time task pipelines, MCP (Model Context Protocol) server routing, automated handoffs, an interactive system observability dashboard with chaos engineering stress simulations, and a fully integrated **Langfuse LLM Engineering & Tracing** stack.
 
 This project is fully ready to be cloned, built, and executed on any local target device (such as a local laptop, physical server, virtual machine, or local development board).
 
@@ -29,41 +29,59 @@ cd <REPOSITORY_NAME>
 ```
 
 ### 2. Configure Environment Secrets
-The workstation integrates with Gemini models for agentic reasoning and file execution. Create a local `.env` configuration file from the provided template:
+The workstation integrates with Gemini models for agentic reasoning, and Langfuse for tracing. Create a local `.env` configuration file from the provided template:
 ```bash
 cp .env.example .env
 ```
 
-Open the newly created `.env` file and insert your API keys:
+Open the newly created `.env` file and insert your API keys and secure secrets:
 ```env
 # Google AI Studio / Gemini API Secret Key
 GEMINI_API_KEY="AIzaSyYourActualGeminiAPIKeyHere"
 
 # Self-referential URL where this service will be accessed locally
 APP_URL="http://localhost:3000"
+
+# ==========================================
+# Langfuse Container Stack Variables
+# ==========================================
+# NextAuth Session Encryption Secret (Min 32 characters)
+NEXTAUTH_SECRET="some-secure-nextauth-secret-key-at-least-32-characters"
+NEXTAUTH_URL="http://localhost:3010"
+# Hashing salt for generating API Keys
+SALT="some-secure-salt-string-for-api-keys"
+
+# Client Workstation Langfuse Tracing integration (Optional)
+# Fill these after configuring your first project in the Langfuse dashboard (http://localhost:3010)
+LANGFUSE_PUBLIC_KEY=""
+LANGFUSE_SECRET_KEY=""
+LANGFUSE_HOST="http://localhost:3010"
 ```
 
 ---
 
 ## 🐳 Option A: Standard Deployment via Docker Compose (Recommended)
 
-Docker Compose is the absolute best way to run the workstation. It spins up the complete unified server with isolated mounts so all agent checkouts remain local and safe on your physical machine.
+Docker Compose spins up the complete unified server alongside the **Langfuse LLM Tracing console** and a **Postgres database** for tracing storage. All data is written to host-mounted folders so your setup remains fully local and safe.
 
 ### 1. Build and Run the Stack
-Run the following command to compile the Docker image and launch the container as a background daemon:
+Run the following command to compile the Docker images and launch the containers as background daemons:
 ```bash
 docker compose up -d --build
 ```
 
 ### 2. Verify Container Execution
-Check if the service started successfully and is listening on the host interface:
+Check if all three services (Workstation, Langfuse, and Postgres) started successfully:
 ```bash
 docker compose ps
 ```
 
 ### 3. Access the Cockpit
 Open your browser and navigate to:
-* **UI Workstation Panel:** `http://localhost:3000`
+* **Workstation UI Dashboard:** [http://localhost:3000](http://localhost:3000)
+* **Langfuse Console UI:** [http://localhost:3010](http://localhost:3010)
+
+*Note: On your first access to the Langfuse Console, sign up to create your initial administrator credentials locally. Then, create a project, generate an API keypair, and paste those keys back into your local `.env` file to fully enable LLM trace metrics.*
 
 ---
 
