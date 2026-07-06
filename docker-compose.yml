@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  agent-workstation:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-workstation-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-MY_GEMINI_API_KEY}
+      - APP_URL=${APP_URL:-http://localhost:3000}
+    volumes:
+      # Persists the central SQLite-like database file (db.json) on the host system
+      - ./runtime-state:/app/runtime-state
+      # Persists the agent workspaces, cloned git repos, and markdown wiki files on the host system
+      - ./workspaces:/app/workspaces
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  runtime-state:
+  workspaces:
