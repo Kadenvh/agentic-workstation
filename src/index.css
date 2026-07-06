@@ -1,0 +1,165 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Lora:ital,wght@0,400..700;1,400..700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Lora", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  --color-zinc-950: #DCDAD7;
+  --color-zinc-900: #FFFFFF;
+  --color-zinc-800: #141414;
+  --color-zinc-700: #DDDCD9;
+  --color-zinc-600: #CEC9C2;
+}
+
+/* Custom styling for Technical Dashboard / Data Grid theme */
+body {
+  background-color: #E4E3E0 !important;
+  color: #141414 !important;
+  font-family: var(--font-sans);
+}
+
+/* App-wide background normalizer */
+.bg-\[\#09090b\] {
+  background-color: #E4E3E0 !important;
+}
+
+/* Force Light-Theme Text Styles */
+.text-gray-100 {
+  color: #141414 !important;
+}
+
+.text-white {
+  color: #141414 !important;
+}
+
+.text-gray-300 {
+  color: rgba(20, 20, 20, 0.85) !important;
+}
+
+.text-gray-400 {
+  color: rgba(20, 20, 20, 0.65) !important;
+}
+
+.text-gray-500 {
+  color: rgba(20, 20, 20, 0.5) !important;
+}
+
+/* Cards & containers default to off-white bg, solid borders, no rounded corners */
+.bg-zinc-900 {
+  background-color: #FFFFFF !important;
+  border: 1px solid #141414 !important;
+  box-shadow: none !important;
+}
+
+.bg-zinc-950 {
+  background-color: #F0EFED !important;
+  border: 1px solid #141414 !important;
+}
+
+/* Crisp Retro Grid Borders */
+.border,
+.border-zinc-900,
+.border-zinc-800,
+.border-zinc-700,
+.border-gray-800,
+.border-zinc-850 {
+  border-color: #141414 !important;
+}
+
+/* Flat sharp layout aesthetics */
+.rounded-xl,
+.rounded-lg,
+.rounded-md,
+.rounded {
+  border-radius: 0px !important;
+}
+
+/* Subheadings and headings styling */
+h1 {
+  font-family: var(--font-serif) !important;
+  font-style: italic !important;
+}
+
+h2 {
+  font-family: var(--font-serif) !important;
+  font-style: italic !important;
+}
+
+/* Style list items, inputs, textareas */
+input, textarea, select {
+  background-color: #FFFFFF !important;
+  color: #141414 !important;
+  border: 1px solid #141414 !important;
+  border-radius: 0px !important;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none !important;
+  border-color: #141414 !important;
+  box-shadow: 0 0 0 2px rgba(20, 20, 20, 0.1) !important;
+}
+
+/* Buttons */
+button.bg-zinc-800, 
+button.bg-zinc-900 {
+  background-color: #FFFFFF !important;
+  color: #141414 !important;
+  border: 1px solid #141414 !important;
+}
+
+button.bg-zinc-800:hover, 
+button.bg-zinc-900:hover {
+  background-color: rgba(20, 20, 20, 0.05) !important;
+}
+
+button.bg-emerald-600,
+button.bg-emerald-500 {
+  background-color: #141414 !important;
+  color: #E4E3E0 !important;
+  border: 1px solid #141414 !important;
+}
+
+button.bg-emerald-600:hover,
+button.bg-emerald-500:hover {
+  background-color: #333333 !important;
+}
+
+/* Code block styles */
+pre, code, kbd, samp {
+  font-family: var(--font-mono) !important;
+}
+
+pre {
+  background-color: #141414 !important;
+  color: #E4E3E0 !important;
+  border: 1px solid #141414 !important;
+  padding: 1rem !important;
+}
+
+code:not(pre code) {
+  background-color: rgba(20, 20, 20, 0.08) !important;
+  color: #141414 !important;
+  padding: 0.125rem 0.25rem !important;
+}
+
+/* Badge colors */
+.bg-emerald-500\/10 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #059669 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+}
+
+.bg-amber-500\/10,
+.bg-amber-500\/15 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+  color: #d97706 !important;
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+}
+
+.bg-sky-500\/10 {
+  background-color: rgba(14, 165, 233, 0.15) !important;
+  color: #0284c7 !important;
+  border: 1px solid rgba(14, 165, 233, 0.3) !important;
+}

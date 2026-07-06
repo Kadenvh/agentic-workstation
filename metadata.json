@@ -1,0 +1,6 @@
+{
+  "name": "Containerized Agent Workstation",
+  "description": "A comprehensive browser-based GUI and containerized runtime for orchestrating, configuring, and executing coding agents, MCP servers, A2A communication, and developer service workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
