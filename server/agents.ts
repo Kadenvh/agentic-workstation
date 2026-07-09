@@ -3,6 +3,7 @@ import path from 'path';
 import { GoogleGenAI, Type } from '@google/genai';
 import { db } from './db';
 import { Task, Agent, Project } from '../src/types';
+import { traceGeneration } from './langfuse';
 
 // Initialize Gemini Client safely
 let ai: GoogleGenAI | null = null;
@@ -126,6 +127,7 @@ You MUST output your response in JSON format matching this schema:
 
 Ensure the "original" and "modified" segments match correctly. Do not write dummy codes. Return only valid JSON.`;
 
+      const genStart = new Date();
       const response = await ai.models.generateContent({
         model: 'gemini-3.5-flash',
         contents: prompt,
@@ -156,6 +158,22 @@ Ensure the "original" and "modified" segments match correctly. Do not write dumm
       });
 
       const resText = response.text?.trim() || '{}';
+
+      void traceGeneration({
+        name: 'agent-task-run',
+        model: 'gemini-3.5-flash',
+        input: prompt,
+        output: resText,
+        startTime: genStart,
+        endTime: new Date(),
+        usage: {
+          input: response.usageMetadata?.promptTokenCount,
+          output: response.usageMetadata?.candidatesTokenCount,
+        },
+        metadata: { taskId, taskTitle: task.title, project: project.name },
+        tags: [`agent:${agent.name}`, `mode:${task.mode}`],
+      });
+
       const parsed = JSON.parse(resText);
 
       // Assemble proposals

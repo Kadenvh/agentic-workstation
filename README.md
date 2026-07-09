@@ -34,29 +34,14 @@ The workstation integrates with Gemini models for agentic reasoning, and Langfus
 cp .env.example .env
 ```
 
-Open the newly created `.env` file and insert your API keys and secure secrets:
-```env
-# Google AI Studio / Gemini API Secret Key
-GEMINI_API_KEY="AIzaSyYourActualGeminiAPIKeyHere"
-
-# Self-referential URL where this service will be accessed locally
-APP_URL="http://localhost:3000"
-
-# ==========================================
-# Langfuse Container Stack Variables
-# ==========================================
-# NextAuth Session Encryption Secret (Min 32 characters)
-NEXTAUTH_SECRET="some-secure-nextauth-secret-key-at-least-32-characters"
-NEXTAUTH_URL="http://localhost:3010"
-# Hashing salt for generating API Keys
-SALT="some-secure-salt-string-for-api-keys"
-
-# Client Workstation Langfuse Tracing integration (Optional)
-# Fill these after configuring your first project in the Langfuse dashboard (http://localhost:3010)
-LANGFUSE_PUBLIC_KEY=""
-LANGFUSE_SECRET_KEY=""
-LANGFUSE_HOST="http://localhost:3010"
-```
+Open the newly created `.env` file and fill in every placeholder — the Gemini API key,
+the Langfuse container secrets (`NEXTAUTH_SECRET`, `SALT`), and the
+`LANGFUSE_INIT_*` headless-provisioning block. On the first boot of an empty
+Langfuse database, the `LANGFUSE_INIT_*` variables create the organization,
+project, admin user, and API keypair automatically — no UI signup required.
+Set `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` to the same keypair values as
+`LANGFUSE_INIT_PROJECT_PUBLIC_KEY` / `LANGFUSE_INIT_PROJECT_SECRET_KEY` and the
+workstation traces every real Gemini call into that project from the start.
 
 ---
 
@@ -81,7 +66,7 @@ Open your browser and navigate to:
 * **Workstation UI Dashboard:** [http://localhost:3000](http://localhost:3000)
 * **Langfuse Console UI:** [http://localhost:3010](http://localhost:3010)
 
-*Note: On your first access to the Langfuse Console, sign up to create your initial administrator credentials locally. Then, create a project, generate an API keypair, and paste those keys back into your local `.env` file to fully enable LLM trace metrics.*
+*Note: Log in to the Langfuse Console with the `LANGFUSE_INIT_USER_EMAIL` / `LANGFUSE_INIT_USER_PASSWORD` credentials from your `.env` — the admin account, project, and API keypair are provisioned headlessly on first boot.*
 
 ---
 
