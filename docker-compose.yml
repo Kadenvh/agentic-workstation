@@ -39,8 +39,8 @@ services:
       - POSTGRES_DB=langfuse
     volumes:
       - langfuse-db-data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    # No host port mapping: langfuse reaches this over the compose network,
+    # and host port 5432 is held by Frank's host Postgres service.
     logging:
       driver: "json-file"
       options:
@@ -57,9 +57,9 @@ services:
       - "3010:3000"
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@langfuse-db:5432/langfuse
-      - NEXTAUTH_SECRET=some-secure-nextauth-secret-key-at-least-32-characters-long
-      - NEXTAUTH_URL=http://localhost:3010
-      - SALT=some-secure-salt-string-for-api-keys
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?set in .env}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3010}
+      - SALT=${SALT:?set in .env}
       - TELEMETRY_ENABLED=false
     logging:
       driver: "json-file"
