@@ -29,6 +29,7 @@ import {
 class ViewErrorBoundary extends Component<{ viewKey: string; children: ReactNode }, { error: Error | null }> {
   // no @types/react in this repo — Component resolves untyped, so declare the inherited member
   declare props: { viewKey: string; children: ReactNode };
+  declare setState: (s: { error: Error | null }) => void;
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidUpdate(prev: { viewKey: string }) {
