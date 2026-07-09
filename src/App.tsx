@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Component, type ReactNode } from 'react';
 import { 
   LayoutDashboard, Folder, Layers, Shield, Cpu, Bot, 
   CheckSquare, Clock, HardDrive, ShieldCheck, Activity, HelpCircle, GitBranch
@@ -23,6 +23,28 @@ import {
   Project, Agent, MCPServer, MCPProfile, Task, 
   A2AMessage, ContainerService, SystemMetrics, Workflow 
 } from './types';
+
+// One bad render used to white-screen the entire cockpit (AUDIT.md 2026-07-09:
+// two live crashes with no boundary anywhere). Contain failures to the active view.
+class ViewErrorBoundary extends Component<{ viewKey: string; children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidUpdate(prev: { viewKey: string }) {
+    if (prev.viewKey !== this.props.viewKey && this.state.error) this.setState({ error: null });
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="m-8 p-6 bg-red-500/5 border border-red-500/20 rounded-lg font-mono text-sm text-red-400 space-y-2">
+          <div className="font-bold uppercase tracking-wider text-xs">View crashed — contained</div>
+          <div className="text-gray-400">{String(this.state.error)}</div>
+          <div className="text-gray-500 text-xs">The rest of the workstation is unaffected. Switch tabs to continue; this view resets when you return.</div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -379,7 +401,7 @@ export default function App() {
         {/* Content Area */}
         <div className="flex-1 overflow-hidden p-6 relative bg-[#E4E3E0]">
           <div className="absolute inset-0 overflow-y-auto p-6">
-            {renderContent()}
+            <ViewErrorBoundary viewKey={activeTab}>{renderContent()}</ViewErrorBoundary>
           </div>
         </div>
 
