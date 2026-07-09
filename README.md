@@ -47,7 +47,7 @@ workstation traces every real Gemini call into that project from the start.
 
 ## 🐳 Option A: Standard Deployment via Docker Compose (Recommended)
 
-Docker Compose spins up the complete unified server alongside the **Langfuse LLM Tracing console** and a **Postgres database** for tracing storage. All data is written to host-mounted folders so your setup remains fully local and safe.
+Docker Compose spins up the complete unified server alongside the **Langfuse v3 LLM Tracing stack** (web console + worker, backed by Postgres, ClickHouse, Redis, and MinIO — v3 is required for OpenTelemetry ingestion at `/api/public/otel`, which Langfuse Python SDK v4+ clients use). All data lives in named Docker volumes and host-mounted folders so your setup remains fully local.
 
 ### 1. Build and Run the Stack
 Run the following command to compile the Docker images and launch the containers as background daemons:
