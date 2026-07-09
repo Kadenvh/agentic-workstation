@@ -27,6 +27,8 @@ import {
 // One bad render used to white-screen the entire cockpit (AUDIT.md 2026-07-09:
 // two live crashes with no boundary anywhere). Contain failures to the active view.
 class ViewErrorBoundary extends Component<{ viewKey: string; children: ReactNode }, { error: Error | null }> {
+  // no @types/react in this repo — Component resolves untyped, so declare the inherited member
+  declare props: { viewKey: string; children: ReactNode };
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidUpdate(prev: { viewKey: string }) {
