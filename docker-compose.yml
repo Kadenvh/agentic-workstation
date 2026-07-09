@@ -61,6 +61,17 @@ services:
       - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3010}
       - SALT=${SALT:?set in .env}
       - TELEMETRY_ENABLED=false
+      # Headless provisioning: org/project/user + API keypair created on first boot.
+      # Values live in .env; keys match the McQueenyML python-processor client config.
+      - LANGFUSE_INIT_ORG_ID=${LANGFUSE_INIT_ORG_ID:-mcqueenyml}
+      - LANGFUSE_INIT_ORG_NAME=${LANGFUSE_INIT_ORG_NAME:-McQueenyML}
+      - LANGFUSE_INIT_PROJECT_ID=${LANGFUSE_INIT_PROJECT_ID:-mcqueenyml}
+      - LANGFUSE_INIT_PROJECT_NAME=${LANGFUSE_INIT_PROJECT_NAME:-McQueenyML}
+      - LANGFUSE_INIT_PROJECT_PUBLIC_KEY=${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
+      - LANGFUSE_INIT_PROJECT_SECRET_KEY=${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+      - LANGFUSE_INIT_USER_EMAIL=${LANGFUSE_INIT_USER_EMAIL}
+      - LANGFUSE_INIT_USER_NAME=${LANGFUSE_INIT_USER_NAME:-Kaden Van Hoecke}
+      - LANGFUSE_INIT_USER_PASSWORD=${LANGFUSE_INIT_USER_PASSWORD}
     logging:
       driver: "json-file"
       options:
