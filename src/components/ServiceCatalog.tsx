@@ -125,7 +125,13 @@ export default function ServiceCatalog({ services, onToggleService }: ServiceCat
 
                 <div className="text-[11px] text-gray-400 divide-y divide-zinc-900">
                   {selectedService.env.map((variable, vIdx) => {
-                    const [key, value] = variable.split('=');
+                    // env entries are usually "KEY=value" strings, but seed/imported data can
+                    // carry objects — a non-string here used to white-screen the whole app
+                    const raw = typeof variable === 'string'
+                      ? variable
+                      : `${(variable as any)?.key ?? ''}=${(variable as any)?.value ?? JSON.stringify(variable)}`;
+                    const [key = '', ...rest] = raw.split('=');
+                    const value = rest.join('=');
                     const isMasked = key.includes('KEY') || key.includes('SECRET') || key.includes('TOKEN');
                     return (
                       <div key={vIdx} className="py-2.5 flex justify-between gap-4">
