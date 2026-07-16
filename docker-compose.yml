@@ -6,7 +6,7 @@ services:
     container_name: agent-workstation-app
     restart: unless-stopped
     ports:
-      - "100.76.250.81:3000:3000"
+      - "3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -38,10 +38,13 @@ services:
   # serves /api/public/otel OTLP ingestion, which v2 lacked). Only the web UI
   # (:3010) and MinIO (:9090 presigned media, :9091 console) publish host
   # ports; postgres/clickhouse/redis stay compose-internal so nothing collides
-  # with Frank's host Postgres (5432) or other services. Host publishes bind
-  # Frank's Tailscale IP (100.76.250.81 = frank in the hosts file): reachable
-  # tailnet-wide as frank:PORT, invisible on every other interface. A plain
-  # 127.0.0.1 bind breaks every frank:3010 consumer (live-hit 2026-07-16).
+  # with Frank's host Postgres (5432) or other services. Host publishes MUST
+  # stay wildcard ("PORT:PORT"): 'frank' is this machine's own hostname, so
+  # on-Frank clients resolve it to ALL adapter addresses (link-local IPv6
+  # first) — a 127.0.0.1 bind breaks frank:3010 outright, and an IP-specific
+  # bind (100.76.250.81) leaves sequential-connect clients walking dead
+  # candidates (python requests 8.2s/connect, .NET hard timeout). Both
+  # live-hit 2026-07-16; dual-stack wildcard answers the first candidate.
   # ==========================================================================
   langfuse:
     image: langfuse/langfuse:3
@@ -57,7 +60,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "100.76.250.81:3010:3000"
+      - "3010:3000"
     environment:
       &langfuse-shared-env
       DATABASE_URL: postgresql://postgres:postgres@langfuse-db:5432/langfuse
@@ -175,8 +178,8 @@ services:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
     ports:
-      - "100.76.250.81:9090:9000"
-      - "100.76.250.81:9091:9001"
+      - "9090:9000"
+      - "9091:9001"
     volumes:
       - langfuse-minio-data:/data
     healthcheck:
