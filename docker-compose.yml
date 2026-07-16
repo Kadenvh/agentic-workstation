@@ -6,12 +6,13 @@ services:
     container_name: agent-workstation-app
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "100.76.250.81:3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
       - GEMINI_API_KEY=${GEMINI_API_KEY:-MY_GEMINI_API_KEY}
       - APP_URL=${APP_URL:-http://localhost:3000}
+      - MCQUEENYML_ROOT=/external-workspaces/mcqueenyml
       # Langfuse tracing variables for Workstation Agent API logs
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
@@ -21,6 +22,11 @@ services:
       - ./runtime-state:/app/runtime-state
       # Persists the agent workspaces, cloned git repos, and markdown wiki files on the host system
       - ./workspaces:/app/workspaces
+      # Canonical project truth is mounted read-only; the harness never clones or mutates it.
+      - type: bind
+        source: "${MCQUEENYML_HOST_ROOT:-C:/McQueenyML}"
+        target: /external-workspaces/mcqueenyml
+        read_only: true
     logging:
       driver: "json-file"
       options:
@@ -32,7 +38,10 @@ services:
   # serves /api/public/otel OTLP ingestion, which v2 lacked). Only the web UI
   # (:3010) and MinIO (:9090 presigned media, :9091 console) publish host
   # ports; postgres/clickhouse/redis stay compose-internal so nothing collides
-  # with Frank's host Postgres (5432) or other services.
+  # with Frank's host Postgres (5432) or other services. Host publishes bind
+  # Frank's Tailscale IP (100.76.250.81 = frank in the hosts file): reachable
+  # tailnet-wide as frank:PORT, invisible on every other interface. A plain
+  # 127.0.0.1 bind breaks every frank:3010 consumer (live-hit 2026-07-16).
   # ==========================================================================
   langfuse:
     image: langfuse/langfuse:3
@@ -48,7 +57,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "3010:3000"
+      - "100.76.250.81:3010:3000"
     environment:
       &langfuse-shared-env
       DATABASE_URL: postgresql://postgres:postgres@langfuse-db:5432/langfuse
@@ -166,8 +175,8 @@ services:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
     ports:
-      - "9090:9000"
-      - "127.0.0.1:9091:9001"
+      - "100.76.250.81:9090:9000"
+      - "100.76.250.81:9091:9001"
     volumes:
       - langfuse-minio-data:/data
     healthcheck:
