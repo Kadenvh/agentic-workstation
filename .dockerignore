@@ -1,0 +1,10 @@
+.env
+.git
+.github
+dist
+node_modules
+runtime-state
+workspaces
+*.log
+docops-*.png
+docops-*.jpg

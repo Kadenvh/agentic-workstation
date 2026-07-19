@@ -13,6 +13,8 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY:-MY_GEMINI_API_KEY}
       - APP_URL=${APP_URL:-http://localhost:3000}
       - MCQUEENYML_ROOT=/external-workspaces/mcqueenyml
+      - MCQUEENYML_API_URL=${MCQUEENYML_API_URL:-http://host.docker.internal:8000/api}
+      - DOCOPS_SCHEDULE_TIMEZONE=${DOCOPS_SCHEDULE_TIMEZONE:-America/Chicago}
       # Langfuse tracing variables for Workstation Agent API logs
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
@@ -35,7 +37,7 @@ services:
 
   # ==========================================================================
   # Langfuse v3 stack — the McQueenyML LLM-tracing backend (SDK v4 compatible:
-  # serves /api/public/otel OTLP ingestion, which v2 lacked). Only the web UI
+  # serves /api/public/otel OTLP ingestion, which v2 lacked). Only its web UI
   # (:3010) and MinIO (:9090 presigned media, :9091 console) publish host
   # ports; postgres/clickhouse/redis stay compose-internal so nothing collides
   # with Frank's host Postgres (5432) or other services. Host publishes MUST

@@ -73,7 +73,7 @@ export default function TaskConsole({ projects, agents, mcpProfiles, tasks, onAd
       setSelectedTask({
         ...selectedTask,
         status: 'running',
-        logs: [...selectedTask.logs, '[Workstation] Instantiating worker container. Request sent.']
+        logs: [...selectedTask.logs, '[Workstation] Sandbox run dispatch requested.']
       });
     }
   };
@@ -83,16 +83,16 @@ export default function TaskConsole({ projects, agents, mcpProfiles, tasks, onAd
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-gray-800 pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Task Workstation Cockpit</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Sandbox Run Workbench</h1>
           <p className="text-gray-400 text-sm mt-1">
-            Dispatch, control, and audit multi-agent code modification tasks inside isolated container environments.
+            Create and review proposed changes against bounded Lab workspaces.
           </p>
         </div>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
           className="mt-4 sm:mt-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs font-mono tracking-wide rounded transition flex items-center gap-2 self-start"
         >
-          <Plus size={16} /> SPAWN NEW TASK
+          <Plus size={16} /> NEW SANDBOX RUN
         </button>
       </div>
 
@@ -115,7 +115,7 @@ export default function TaskConsole({ projects, agents, mcpProfiles, tasks, onAd
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] uppercase font-mono text-gray-400 block font-semibold">Target Agent Container</label>
+              <label className="text-[10px] uppercase font-mono text-gray-400 block font-semibold">Target Agent</label>
               <select
                 value={agentId}
                 onChange={e => setAgentId(e.target.value)}
@@ -197,7 +197,7 @@ export default function TaskConsole({ projects, agents, mcpProfiles, tasks, onAd
           <div className="flex justify-end gap-2 text-xs">
             <button type="button" onClick={() => setShowAddForm(false)} className="px-3 py-1.5 bg-zinc-800 text-gray-300 rounded">Cancel</button>
             <button type="submit" disabled={loading} className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-850 text-white font-semibold rounded">
-              {loading ? 'Instantiating...' : 'Initialize Task'}
+              {loading ? 'Preparing...' : 'Create Run'}
             </button>
           </div>
         </form>
@@ -319,7 +319,7 @@ export default function TaskConsole({ projects, agents, mcpProfiles, tasks, onAd
               {/* Streaming Output terminal log */}
               <div className="space-y-2">
                 <span className="text-xs uppercase font-mono text-gray-400 font-bold block flex items-center gap-1.5">
-                  <Terminal size={14} className="text-emerald-400" /> Container Job Stream Logs
+                  <Terminal size={14} className="text-emerald-400" /> Sandbox Run Log
                 </span>
 
                 <div className="w-full bg-zinc-950 rounded border border-zinc-850 p-4 font-mono text-[11px] text-gray-400 h-[280px] overflow-y-auto space-y-2 selection:bg-zinc-800">

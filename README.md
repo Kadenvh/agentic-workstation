@@ -1,117 +1,131 @@
-# Containerized Agent Workstation Orchestrator
+# DocOps Harness
 
-A high-performance, single-port multi-agent developer workbench featuring real-time task pipelines, MCP (Model Context Protocol) server routing, automated handoffs, an interactive system observability dashboard with chaos engineering stress simulations, and a fully integrated **Langfuse LLM Engineering & Tracing** stack.
+`agentic-workstation` is the local operating surface for DocOps. Its primary job is to expose
+McQueenyML mission state, crew evidence, repository context, and human acceptance boundaries
+without creating another authoritative copy of the project.
 
-This project is fully ready to be cloned, built, and executed on any local target device (such as a local laptop, physical server, virtual machine, or local development board).
+The canonical McQueenyML repository is mounted read-only. Mutable sample workspaces, simulated
+services, workflow experiments, and legacy agent controls remain available under the UI's
+`Lab` section; they are not presented as production runtime state. The primary `Operate`
+navigation contains only the live DocOps board, repository, evidence, and schedule surfaces.
 
----
+## Current Real Surfaces
 
-## 🛠️ System Prerequisites
+| Surface | Source | Mutation policy |
+|---|---|---|
+| DocOps board | `C:/McQueenyML/ui/public/ops/missions.json` | Read-only |
+| Repository browser | Mounted McQueenyML source tree | Read-only, text files only, 1 MB limit |
+| Evidence Review | Validated `reports/crew-runs/<worker>/` results | Read-only; no mutation authority |
+| DocOps Schedules | Native McQueenyML `/api/agents/docops-check` results | Read-only checks; evidence stored locally |
+| Sandbox Approvals | `runtime-state/db.json` task diffs under `Lab` | Explicit diff-level approval |
+| Sandbox workspaces | `./workspaces` | Bounded to each registered workspace |
+| Gemini and Langfuse | Configured external services | Optional |
 
-Before configuring and launching, ensure your target device has the following runtimes installed:
+The adapter excludes secrets, credentials, private keys, generated data, logs, caches,
+dependency trees, and symlinks. Workspace reads and writes reject traversal and resolved paths
+outside their configured root.
 
-* **Docker & Docker Compose** (Recommended for sandboxed containerized operations)
-* **Node.js v20.x or higher** (If running bare-metal without Docker)
-* **npm v10.x or higher**
-* **Git**
+The active schedule runs the native McQueenyML DocOps check through its API. The response must
+prove an empty file set and false source, database, git, and GitHub mutation flags before the
+harness records it. Scheduled workers and curation are not enabled.
 
----
+Crew results currently provide summaries, recommendations, validation records, candidate truth
+surfaces, and reports, but no exact file-diff contract. The harness therefore exposes them as
+evidence only. It does not synthesize an apply action from prose.
 
-## 🚀 Quick Start (Local Cloning & Deployment)
+## Prerequisites
 
-Follow these steps to fetch, configure, and start the system.
+- Docker Desktop with Docker Compose
+- Node.js 20 or newer for bare-metal development
+- npm 10 or newer
+- A local McQueenyML checkout, normally `C:/McQueenyML`
 
-### 1. Clone the Repository
-Clone the repository from your connected GitHub link to the target device and enter the workspace directory:
-```bash
-git clone <YOUR_GITHUB_REPO_URL>
-cd <REPOSITORY_NAME>
-```
+## Docker Setup
 
-### 2. Configure Environment Secrets
-The workstation integrates with Gemini models for agentic reasoning, and Langfuse for tracing. Create a local `.env` configuration file from the provided template:
-```bash
-cp .env.example .env
-```
+In PowerShell:
 
-Open the newly created `.env` file and fill in every placeholder — the Gemini API key,
-the Langfuse container secrets (`NEXTAUTH_SECRET`, `SALT`), and the
-`LANGFUSE_INIT_*` headless-provisioning block. On the first boot of an empty
-Langfuse database, the `LANGFUSE_INIT_*` variables create the organization,
-project, admin user, and API keypair automatically — no UI signup required.
-Set `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` to the same keypair values as
-`LANGFUSE_INIT_PROJECT_PUBLIC_KEY` / `LANGFUSE_INIT_PROJECT_SECRET_KEY` and the
-workstation traces every real Gemini call into that project from the start.
-
----
-
-## 🐳 Option A: Standard Deployment via Docker Compose (Recommended)
-
-Docker Compose spins up the complete unified server alongside the **Langfuse v3 LLM Tracing stack** (web console + worker, backed by Postgres, ClickHouse, Redis, and MinIO — v3 is required for OpenTelemetry ingestion at `/api/public/otel`, which Langfuse Python SDK v4+ clients use). All data lives in named Docker volumes and host-mounted folders so your setup remains fully local.
-
-### 1. Build and Run the Stack
-Run the following command to compile the Docker images and launch the containers as background daemons:
-```bash
-docker compose up -d --build
-```
-
-### 2. Verify Container Execution
-Check if all three services (Workstation, Langfuse, and Postgres) started successfully:
-```bash
+```powershell
+Copy-Item .env.example .env
+# Fill every required Langfuse v3 secret and optional Gemini setting in .env.
+pwsh -NoProfile -File tools/deploy.ps1
+docker compose up -d langfuse langfuse-worker
 docker compose ps
 ```
 
-### 3. Access the Cockpit
-Open your browser and navigate to:
-* **Workstation UI Dashboard:** [http://localhost:3000](http://localhost:3000)
-* **Langfuse Console UI:** [http://localhost:3010](http://localhost:3010)
+The deployment helper validates Compose, builds and recreates only `agent-workstation`, and
+leaves existing Langfuse services untouched. During the build it uses a disposable Docker client
+home so an unavailable Desktop credential helper cannot block public-image resolution. The
+temporary directory is removed afterward; the user's global Docker configuration is neither
+changed nor copied.
 
-*Note: Log in to the Langfuse Console with the `LANGFUSE_INIT_USER_EMAIL` / `LANGFUSE_INIT_USER_PASSWORD` credentials from your `.env` — the admin account, project, and API keypair are provisioned headlessly on first boot.*
+Use `-BuildOnly` to build without recreating the running container, and `-NoCache` when a clean
+image build is required.
 
----
+Langfuse v3 runs as a web service plus worker backed by Postgres, ClickHouse, Redis, and MinIO.
+Its first boot uses the `LANGFUSE_INIT_*` values to provision the organization, project, admin
+user, and API keypair. Set the workstation's `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to
+that same provisioned pair.
 
-## 💻 Option B: Alternative Bare-Metal Execution (No Docker)
+The default compose configuration binds the harness to
+`C:/McQueenyML` at `/external-workspaces/mcqueenyml` with `read_only: true`. Override the host
+location in `.env` when needed:
 
-If you prefer to run the server process directly on your host environment without container isolation, follow these commands:
-
-### 1. Install Project Dependencies
-```bash
-npm install
+```dotenv
+MCQUEENYML_HOST_ROOT="D:/path/to/McQueenyML"
+MCQUEENYML_API_URL="http://host.docker.internal:8000/api"
+DOCOPS_SCHEDULE_TIMEZONE="America/Chicago"
 ```
 
-### 2. Run in Development Mode
-This launches the server with live TypeScript transpilation via `tsx`:
-```bash
+Open:
+
+- DocOps harness: http://localhost:3000
+- Langfuse: http://localhost:3010
+
+Compose intentionally publishes the harness, Langfuse, and MinIO ports on all host adapters so
+`frank:<port>` works for local consumers. The harness has no authentication; keep these ports
+bounded by the host firewall and a trusted network or tailnet.
+
+## Bare-Metal Setup
+
+```powershell
+npm install
+$env:MCQUEENYML_ROOT = 'C:/McQueenyML'
+$env:MCQUEENYML_API_URL = 'http://127.0.0.1:8000/api'
 npm run dev
 ```
 
-### 3. Build and Run in Production Mode
-Compile the Vite client bundles and CJS server file to production assets, then execute the optimized build:
-```bash
+`MCQUEENYML_ROOT` is the path visible to the Node process. Docker uses the container path from
+`docker-compose.yml`; bare-metal execution uses the host path directly.
+
+## Validation
+
+```powershell
+npm test
+npm run lint
 npm run build
-npm run start
+docker compose config --quiet
 ```
-The application will now listen on port `3000`.
 
----
+The test suite covers traversal rejection, read-only mission/repository access, secret
+exclusion, symlink escape prevention, cron timezone calculation, and mutation-proof validation.
 
-## 🗂️ Persistent Data & Folder Structure
+## Repository Map
 
-To guarantee that your workstation state, checked-out repositories, and logs survive container teardowns and restarts, Docker binds two critical host-mounted volumes:
+| Path | Responsibility |
+|---|---|
+| `server/harness.ts` | Read-only McQueenyML adapter and mission-board validation |
+| `server/docops-jobs.ts` | Native DocOps response validation and cron calculation |
+| `server/scheduler.ts` | Read-only check execution and bounded local history |
+| `server/paths.ts` | Canonical path containment for reads and writes |
+| `server.ts` | Express API, approval projection, and UI server |
+| `tools/deploy.ps1` | Credential-isolated workstation image build and deployment |
+| `src/components/Dashboard.tsx` | Live DocOps mission and crew board |
+| `src/components/RepositoryBrowser.tsx` | Canonical read-only source browser |
+| `src/components/Scheduler.tsx` | Schedule state and native check evidence |
+| `src/components/ApprovalCenter.tsx` | Diff-level human review boundary |
+| `runtime-state/` | Local workstation state |
+| `workspaces/` | Mutable lab sandboxes |
+| `openwiki/` | Detailed architecture and operations reference |
 
-| Host Directory Path | Container Destination Path | Purpose |
-| :--- | :--- | :--- |
-| `./runtime-state` | `/app/runtime-state` | Persists `db.json` which stores all mock project configurations, tasks lists, agent trust ratings, workflow schemas, and transaction histories. |
-| `./workspaces` | `/app/workspaces` | The physical folder containing your checked-out repos (e.g. `secure-token-vault`, `data-crawler-service`) and local developer wikis (`wiki/`). |
-
-Both directories are automatically created on your target device's folder tree upon the first launch.
-
----
-
-## 📈 Observability & Stress Chaos Control
-
-Once active, the workstation actively profiles itself. You can open the **Observability** tab on the unified dashboard to check:
-
-1. **System Performance Heatmap:** A 2D matrix displaying workload levels, response times, and success percentages across your virtual daemon workers (Claude Worker, Codex Worker, NATS Bus, Postgres DB Node).
-2. **Resource Consumption Trends:** Interactive Area and Line graphs tracking real-time CPU/RAM allocations.
-3. **Chaos Simulation Panel:** An interactive "Chaos Stress" injector that artificial-latencies and spike-loads system workers, allowing you to audit how the orchestration queue recovers from degradation.
+Approved commands are authorization records only. No delegated command runner is currently
+attached, so the harness does not fabricate command execution or output.
