@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-07-09T07:04:06.423Z",
-  "command": "init",
-  "gitHead": "74d249d662ab4174827a4084661f78f8595d1920",
-  "model": "z-ai/glm-5.2"
+  "updatedAt": "2026-07-19T00:00:00.000Z",
+  "command": "update",
+  "gitHead": "98bd65e52b81d14a16485cdb4891f7e5d99699ea",
+  "model": "anthropic/claude-sonnet-5"
 }

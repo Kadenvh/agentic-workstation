@@ -43,7 +43,14 @@ WorkstationDatabase (server/db.ts)
 runtime-state/db.json (JSON file on disk)
 ```
 
-The frontend (`src/App.tsx`) fetches all data on mount via `loadAllData()`, then polls dynamic Lab data (tasks, A2A messages, services, workflows) every 5 seconds via `syncDynamicData()`. The DocOps dashboard polls its adapter separately every 15 seconds. There is no WebSocket or server-sent events — all updates are client-pulled.
+The frontend (`src/App.tsx`) fetches all data on mount via `loadAllData()`, then polls dynamic Lab data (tasks, A2A messages, services, workflows) every 5 seconds via `syncDynamicData()`. Several components run their own independent polling intervals. There is no WebSocket or server-sent events — all updates are client-pulled.
+
+| Component | Interval | Endpoints Polled |
+|-----------|----------|-----------------|
+| `App.tsx` (`syncDynamicData`) | 5 s | `/api/tasks`, `/api/a2a/messages`, `/api/services`, `/api/workflows` |
+| `Dashboard.tsx` | 15 s | `/api/harness`, `/api/harness/missions` |
+| `Observability.tsx` | 6 s | `/api/metrics`, `/api/observability/perf` |
+| `Scheduler.tsx` | 30 s | `/api/schedules` |
 
 ## Canonical DocOps Adapter
 
@@ -119,7 +126,7 @@ The frontend is a single-page React application with no routing library. Navigat
 | `RepositoryBrowser.tsx` | Read-only browser for the canonical McQueenyML checkout |
 | `CrewReviewQueue.tsx` | Read-only Crew run evidence, validation, and report inspection |
 | `Projects.tsx` | Project list, creation, git status display |
-| `Workspaces.tsx` | File browser, editor, search across workspace files |
+| `Workspaces.tsx` | File browser, code editor, wiki page editor, and search across workspace files |
 | `AgentConsole.tsx` | Agent roster, permission management, trust scores |
 | `A2AConsole.tsx` | Agent-to-agent message log and composition |
 | `MCPConsole.tsx` | MCP server management, profile configuration, tool testing |
@@ -127,9 +134,9 @@ The frontend is a single-page React application with no routing library. Navigat
 | `ApprovalCenter.tsx` | Lab-only sandbox diff approvals and delegated command authorization |
 | `Scheduler.tsx` | Read-only DocOps schedule state, controls, and native check evidence |
 | `ServiceCatalog.tsx` | Container service lifecycle (start/stop/rebuild) |
-| `SecurityPolicy.tsx` | Audit log viewer, system reset |
+| `SecurityPolicy.tsx` | Audit log viewer, containment policy toggles |
 | `Observability.tsx` | Performance heatmaps, chaos engineering, resource trends |
-| `DocCenter.tsx` | Markdown wiki viewer for `/workspaces/wiki/` |
+| `DocCenter.tsx` | Static help page with WSL2/Docker Desktop setup guide and FAQ |
 | `WorkflowComposer.tsx` | Visual workflow designer with D3-based node graph |
 
 ### State Management
@@ -144,11 +151,11 @@ All state lives in `App.tsx` via `useState`. There is no Redux, Zustand, or cont
 - `services`
 - `workflows`
 
-### View-Level Error Boundary
+### Known Component Issues
 
-A `ViewErrorBoundary` class component (`src/App.tsx`) wraps the active view returned by `renderContent()`. If any component throws during render, the boundary displays a contained error card instead of white-screening the entire cockpit. The boundary resets its error state when the `viewKey` prop (set to `activeTab`) changes, so switching tabs clears the error and re-attempts the view.
-
-This was added after a visual audit (documented in `AUDIT.md`) found two live crashes: `ServiceCatalog.tsx` crashed on non-string env entries (`variable.split('=')`), and `SecurityPolicy.tsx` crashed because it expected audit logs shaped `{action, userEmail, details}` but the server writes `{level, category, message, agentId}`. Both components were also made shape-tolerant; `SecurityPolicy.tsx` now renders either audit-log shape.
+- **`SecurityPolicy.tsx`** references `log.action`, `log.userEmail`, and `log.details` on audit log entries, but the server's `AuditLog` interface defines `{ level, category, message, details, agentId, taskId }`. This mismatch means the audit log panel renders undefined values for `action` and `userEmail`. The component does not currently guard against this shape difference.
+- **`Workspaces.tsx`** attempts to fetch wiki pages from `/api/workspaces/wiki/files` and `/api/workspaces/wiki/file`, but these routes do not exist in `server.ts`. The component falls back to hardcoded mock wiki content when the API calls fail.
+- **No error boundary**: `App.tsx` does not contain a `ViewErrorBoundary` or any React error boundary wrapper. If a component throws during render, the entire cockpit white-screens.
 
 ### Type System (`src/types.ts`)
 

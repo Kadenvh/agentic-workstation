@@ -59,6 +59,18 @@ The `mode` field controls how much autonomy an agent has:
 | `write-approved` | Agent proposes diffs + commands; both require human approval |
 | `autonomous-with-bounds` | Full autonomy within configured permission boundaries |
 
+### Multi-Agent Workflow Archetypes
+
+The task creation form in `TaskConsole.tsx` offers three workflow archetypes that modify the task description with orchestration metadata:
+
+| Archetype | Behavior |
+|-----------|----------|
+| `single` | Standard single-agent task (default) |
+| `planner-executor` | Prepends `[Planner/Executor Orchestration]` — Codex maps the file tree and writes specs, Claude executes code |
+| `critic-reviewer` | Prepends `[Critic/Reviewer Orchestration]` — Claude writes code drafts, Codex peer-reviews, OpenWiki summarizes change logs |
+
+These archetypes are client-side description modifiers only; the server treats all task types identically. The orchestration pattern is embedded in the task description for the Gemini model to interpret.
+
 ### Task Execution (`server/agents.ts`)
 
 The `runAgentTask(taskId)` function is the core execution path:

@@ -76,7 +76,7 @@ The server listens on port **3000** in both modes.
 | `server/db.ts` | JSON file database class, seed data, workspace file initialization |
 | `server/langfuse.ts` | LLM trace ingestion to Langfuse (no-op when keys absent, never blocks agent calls) |
 | `server/scheduler.ts` | Read-only DocOps check scheduler and local run history |
-| `src/` | React frontend (App.tsx + 14 feature components) |
+| `src/` | React frontend (App.tsx + 16 feature components) |
 | `src/types.ts` | All TypeScript domain interfaces |
 | `runtime-state/` | Persisted `db.json` (all state) |
 | `workspaces/` | Physical project directories agents operate on |
@@ -97,7 +97,6 @@ When modifying this codebase:
 1. Start with `PLAN.md`, then `server/harness.ts` and `server.ts` to understand the product boundary and API bootstrap.
 2. Read `src/types.ts` for the complete domain model.
 3. Check `server/db.ts` for seed data and the persistence layer.
-4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state is synchronized separately.
+4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state (tasks, A2A messages, services, workflows) is synchronized every 5 seconds via `syncDynamicData()`. Observability polls every 6 seconds and Scheduler every 30 seconds.
 5. Agent task execution in `server/agents.ts` has two modes: real Gemini API calls and local simulation fallback. Both must produce proposed diffs that go through the approval workflow. Real Gemini calls are traced to Langfuse via `server/langfuse.ts`.
-6. `AUDIT.md` contains a visual audit of real-vs-simulated surfaces and known structural findings.
-7. `PLAN.md` documents the strategic direction (DocOps/MISSIONS operating surface) and the hardening backlog. Check the open security items before exposing the app beyond localhost.
+6. `PLAN.md` documents the strategic direction (DocOps/MISSIONS operating surface) and the hardening backlog. Check the open security items before exposing the app beyond localhost.
