@@ -6,7 +6,8 @@ without creating another authoritative copy of the project.
 
 The canonical McQueenyML repository is mounted read-only. Mutable sample workspaces, simulated
 services, workflow experiments, and legacy agent controls remain available under the UI's
-`Lab` section; they are not presented as production runtime state.
+`Lab` section; they are not presented as production runtime state. The primary `Operate`
+navigation contains only the live DocOps board, repository, evidence, and schedule surfaces.
 
 ## Current Real Surfaces
 
@@ -45,9 +46,18 @@ In PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up -d --build
+pwsh -NoProfile -File tools/deploy.ps1
 docker compose ps
 ```
+
+The deployment helper validates Compose, builds and recreates only `agent-workstation`, and
+leaves existing Langfuse services untouched. During the build it uses a disposable Docker client
+home so an unavailable Desktop credential helper cannot block public-image resolution. The
+temporary directory is removed afterward; the user's global Docker configuration is neither
+changed nor copied.
+
+Use `-BuildOnly` to build without recreating the running container, and `-NoCache` when a clean
+image build is required.
 
 The default compose configuration binds the harness to
 `C:/McQueenyML` at `/external-workspaces/mcqueenyml` with `read_only: true`. Override the host
@@ -100,6 +110,7 @@ exclusion, symlink escape prevention, cron timezone calculation, and mutation-pr
 | `server/scheduler.ts` | Read-only check execution and bounded local history |
 | `server/paths.ts` | Canonical path containment for reads and writes |
 | `server.ts` | Express API, approval projection, and UI server |
+| `tools/deploy.ps1` | Credential-isolated workstation image build and deployment |
 | `src/components/Dashboard.tsx` | Live DocOps mission and crew board |
 | `src/components/RepositoryBrowser.tsx` | Canonical read-only source browser |
 | `src/components/Scheduler.tsx` | Schedule state and native check evidence |

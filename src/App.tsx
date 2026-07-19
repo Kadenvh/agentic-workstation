@@ -196,14 +196,13 @@ export default function App() {
         { id: 'dashboard', label: 'DOCOPS BOARD', icon: LayoutDashboard },
         { id: 'repository', label: 'REPOSITORY', icon: BookOpen },
         { id: 'reviews', label: 'EVIDENCE REVIEW', icon: CheckSquare },
-        { id: 'tasks', label: 'RUNS', icon: Bot },
-        { id: 'scheduler', label: 'SCHEDULES', icon: Clock },
-        { id: 'observability', label: 'TRACES', icon: Activity }
+        { id: 'scheduler', label: 'SCHEDULES', icon: Clock }
       ]
     },
     {
       label: 'Lab',
       items: [
+        { id: 'tasks', label: 'SANDBOX RUNS', icon: Bot },
         { id: 'approvals', label: 'SANDBOX APPROVALS', icon: CheckSquare },
         { id: 'workflow-composer', label: 'WORKFLOW COMPOSER', icon: GitBranch },
         { id: 'agents', label: 'AGENT CONSOLES', icon: Layers },
@@ -212,6 +211,7 @@ export default function App() {
         { id: 'workspaces', label: 'SANDBOX FILES', icon: HardDrive },
         { id: 'projects', label: 'SANDBOX REGISTRY', icon: Folder },
         { id: 'services', label: 'CONTAINERS', icon: Layers },
+        { id: 'observability', label: 'SIMULATED METRICS', icon: Activity },
         { id: 'security', label: 'POLICY', icon: Shield },
         { id: 'docs', label: 'GUIDE', icon: HelpCircle }
       ]

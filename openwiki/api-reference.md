@@ -121,13 +121,15 @@ validated. There are no schedule create/delete endpoints and no worker dispatch 
 | `GET` | `/api/audit` | List all audit log entries (most recent first, capped at 500) |
 | `POST` | `/api/audit/clear` | Reset the entire database to seed data |
 
-## Observability & Metrics
+## Lab: Simulated Metrics
+
+These routes expose procedurally generated Lab data. They are not an operational telemetry source.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/observability/chaos` | Toggle chaos engineering mode (injects artificial latency, CPU spikes, and failure rates) |
-| `GET` | `/api/observability/perf` | Detailed performance data: 12-tick history with per-worker latency/CPU/RAM, microservice status, and 8×8 heatmap (workers × time slots) |
-| `GET` | `/api/metrics` | Unified health metrics: CPU/memory arrays (15 points), network I/O, queue depth, active agents, running containers, service health map |
+| `POST` | `/api/observability/chaos` | Toggle simulated stress mode (injects artificial latency, CPU spikes, and failure rates) |
+| `GET` | `/api/observability/perf` | Generated performance data: 12-tick history with per-worker latency/CPU/RAM, simulated service status, and 8×8 heatmap (workers × time slots) |
+| `GET` | `/api/metrics` | Generated health metrics: CPU/memory arrays (15 points), network I/O, queue depth, active agents, simulated containers, and service state |
 | `GET` | `/api/observability/metrics` | Alias for `/api/metrics` |
 
 ## Configuration

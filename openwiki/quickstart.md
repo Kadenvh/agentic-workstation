@@ -8,8 +8,9 @@ McQueenyML checkout through a narrow adapter instead of cloning or taking owners
 
 The original agent-workstation experiments remain available under `Lab`. Gemini-backed task
 proposals and Langfuse tracing can be configured. Native scheduled DocOps checks are read-only;
-service, MCP, A2A, workflow, and observability simulations remain visibly separate from the primary DocOps surface. Approved
-commands are authorization records only; no command runner is currently attached.
+task, service, MCP, A2A, workflow, and metrics simulations remain visibly separate from the
+primary DocOps surface. Approved commands are authorization records only; no command runner is
+currently attached.
 
 ## Tech Stack
 
@@ -27,13 +28,17 @@ commands are authorization records only; no command runner is currently attached
 
 ### Docker (Recommended)
 
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 # Confirm MCQUEENYML_HOST_ROOT (default C:/McQueenyML)
 # Add Gemini and Langfuse settings only when those optional integrations are needed
 # Set LANGFUSE_INIT_* to headlessly provision the Langfuse org/project/API keys on first boot
-docker compose up -d --build
+pwsh -NoProfile -File tools/deploy.ps1
 ```
+
+The helper builds and recreates only the workstation service. Its build uses a disposable Docker
+client home and does not modify or copy the user's global Docker credential configuration. Use
+`-BuildOnly` for image validation without deployment or `-NoCache` for a clean build.
 
 - **Workstation UI:** http://localhost:3000
 - **Langfuse Console:** http://localhost:3010 (log in with `LANGFUSE_INIT_USER_EMAIL` / `LANGFUSE_INIT_USER_PASSWORD`)
@@ -56,13 +61,13 @@ The server listens on port **3000** in both modes.
 - **Canonical repository** - Read-only, filtered source and documentation access to the mounted McQueenyML checkout.
 - **Evidence Review** - Validated Crew result summaries, recommendations, checks, candidate truth surfaces, requests, and reports. Evidence is read-only because current results contain no exact file diffs.
 - **Agents** — Experimental coding-agent records with permissions, trust scores, and MCP profiles under `Lab`.
-- **Tasks** — Units of work assigned to an agent on a project. Tasks progress through approval gates before file mutations or command authorization.
+- **Sandbox Runs** - Lab-only task experiments that progress through approval gates before bounded file mutations or command authorization.
 - **MCP Servers & Profiles** — Model Context Protocol servers provide tools (file read/write, shell execution, HTTP fetch). Profiles bundle allowed tools per agent.
 - **A2A Messages** — Agent-to-agent communication channel for delegation, status updates, and handoffs.
 - **Workflows** — Multi-step visual pipelines combining sequential, parallel, conditional, and handoff steps across multiple agents.
 - **DocOps Schedules** - Timezone-aware native McQueenyML health checks with bounded local evidence and no worker authority.
 - **Sandbox Approvals** - Lab task diffs can be accepted into bounded sample workspaces. Command selections record authorization for a future delegated runner.
-- **Observability** — Real-time metrics, performance heatmaps, and chaos engineering stress simulations.
+- **Simulated Metrics** - Lab-only generated performance heatmaps, resource trends, and chaos stress simulations.
 
 ## Key Directories
 
@@ -76,6 +81,7 @@ The server listens on port **3000** in both modes.
 | `server/db.ts` | JSON file database class, seed data, workspace file initialization |
 | `server/langfuse.ts` | LLM trace ingestion to Langfuse (no-op when keys absent, never blocks agent calls) |
 | `server/scheduler.ts` | Read-only DocOps check scheduler and local run history |
+| `tools/deploy.ps1` | Credential-isolated workstation image build and deployment |
 | `src/` | React frontend (App.tsx + 16 feature components) |
 | `src/types.ts` | All TypeScript domain interfaces |
 | `runtime-state/` | Persisted `db.json` (all state) |
@@ -97,6 +103,6 @@ When modifying this codebase:
 1. Start with `PLAN.md`, then `server/harness.ts` and `server.ts` to understand the product boundary and API bootstrap.
 2. Read `src/types.ts` for the complete domain model.
 3. Check `server/db.ts` for seed data and the persistence layer.
-4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state (tasks, A2A messages, services, workflows) is synchronized every 5 seconds via `syncDynamicData()`. Observability polls every 6 seconds and Scheduler every 30 seconds.
+4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state (tasks, A2A messages, services, workflows) is synchronized every 5 seconds via `syncDynamicData()`. Simulated Metrics polls every 6 seconds and Scheduler every 30 seconds.
 5. Agent task execution in `server/agents.ts` has two modes: real Gemini API calls and local simulation fallback. Both must produce proposed diffs that go through the approval workflow. Real Gemini calls are traced to Langfuse via `server/langfuse.ts`.
 6. `PLAN.md` documents the strategic direction (DocOps/MISSIONS operating surface) and the hardening backlog. Check the open security items before exposing the app beyond localhost.
