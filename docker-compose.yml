@@ -6,12 +6,15 @@ services:
     container_name: agent-workstation-app
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
       - GEMINI_API_KEY=${GEMINI_API_KEY:-MY_GEMINI_API_KEY}
       - APP_URL=${APP_URL:-http://localhost:3000}
+      - MCQUEENYML_ROOT=/external-workspaces/mcqueenyml
+      - MCQUEENYML_API_URL=${MCQUEENYML_API_URL:-http://host.docker.internal:8000/api}
+      - DOCOPS_SCHEDULE_TIMEZONE=${DOCOPS_SCHEDULE_TIMEZONE:-America/Chicago}
       # Langfuse tracing variables for Workstation Agent API logs
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
@@ -21,6 +24,11 @@ services:
       - ./runtime-state:/app/runtime-state
       # Persists the agent workspaces, cloned git repos, and markdown wiki files on the host system
       - ./workspaces:/app/workspaces
+      # Canonical project truth is mounted read-only; the harness never clones or mutates it.
+      - type: bind
+        source: "${MCQUEENYML_HOST_ROOT:-C:/McQueenyML}"
+        target: /external-workspaces/mcqueenyml
+        read_only: true
     logging:
       driver: "json-file"
       options:

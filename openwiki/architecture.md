@@ -43,7 +43,37 @@ WorkstationDatabase (server/db.ts)
 runtime-state/db.json (JSON file on disk)
 ```
 
-The frontend (`src/App.tsx`) fetches all data on mount via `loadAllData()`, then polls dynamic data (tasks, A2A messages, metrics, services, workflows) every 5 seconds via `syncDynamicData()`. There is no WebSocket or server-sent events — all updates are client-pulled.
+The frontend (`src/App.tsx`) fetches all data on mount via `loadAllData()`, then polls dynamic Lab data (tasks, A2A messages, services, workflows) every 5 seconds via `syncDynamicData()`. The DocOps dashboard polls its adapter separately every 15 seconds. There is no WebSocket or server-sent events — all updates are client-pulled.
+
+## Canonical DocOps Adapter
+
+The primary surface does not copy McQueenyML into `workspaces/`. `server/harness.ts` reads a
+configured repository root and exposes only a narrow, read-only contract:
+
+```
+McQueenyML host checkout
+    -> read-only Docker bind mount
+HarnessAdapter
+    -> validated mission artifact + Crew evidence + filtered text-file reads
+Express /api/harness/*
+    -> Dashboard + CrewReviewQueue + RepositoryBrowser
+```
+
+`MCQUEENYML_ROOT` selects the path visible to the Node process. Docker sets it to
+`/external-workspaces/mcqueenyml`; `MCQUEENYML_HOST_ROOT` selects the host bind source. The
+mission board is polled every 15 seconds. The adapter excludes secrets, generated corpora,
+dependency trees, caches, logs, and all symlinks.
+
+Crew review projection is intentionally narrower than repository browsing. The mission board names
+the latest worker result, and the adapter requires its path to match
+`reports/crew-runs/<worker>/<run>.json` before reading the result, request, or markdown report. It
+validates worker/run identity and the v1 result shape. Current Crew results do not contain target
+paths, reviewed baselines, or patches, so this flow has no mutation action. The mutable task-diff
+workflow remains a clearly labeled Lab surface.
+
+`server/paths.ts` is the shared boundary for mutable lab workspaces. It rejects absolute paths
+and traversal, resolves existing paths with `realpath`, and validates the nearest existing
+ancestor before a new file is written. This same boundary protects approved diffs.
 
 ## Database Layer (`server/db.ts`)
 
@@ -66,7 +96,7 @@ The database manages these in-memory arrays, all persisted to `db.json` on every
 | mcpServers | `MCPServer[]` | MCP server definitions and tool catalogs |
 | mcpProfiles | `MCPProfile[]` | Tool access profiles |
 | containerServices | `ContainerService[]` | Simulated microservice catalog |
-| schedules | `ScheduledTask[]` | HERMES automation schedules |
+| schedules | `ScheduledTask[]` | Native read-only DocOps schedule state and bounded run evidence |
 | auditLogs | `AuditLog[]` | Security/event audit trail (capped at 500) |
 | a2aMessages | `A2AMessage[]` | Agent-to-agent communication log |
 | workflows | `Workflow[]` | Visual workflow templates |
@@ -85,15 +115,17 @@ The frontend is a single-page React application with no routing library. Navigat
 
 | Component | Purpose |
 |-----------|---------|
-| `Dashboard.tsx` | Overview metrics, active agents, recent tasks |
+| `Dashboard.tsx` | Live DocOps missions, crew evidence, acceptance summary |
+| `RepositoryBrowser.tsx` | Read-only browser for the canonical McQueenyML checkout |
+| `CrewReviewQueue.tsx` | Read-only Crew run evidence, validation, and report inspection |
 | `Projects.tsx` | Project list, creation, git status display |
 | `Workspaces.tsx` | File browser, editor, search across workspace files |
 | `AgentConsole.tsx` | Agent roster, permission management, trust scores |
 | `A2AConsole.tsx` | Agent-to-agent message log and composition |
 | `MCPConsole.tsx` | MCP server management, profile configuration, tool testing |
 | `TaskConsole.tsx` | Task creation, dispatch, log viewing |
-| `ApprovalCenter.tsx` | Pending diff approvals, command execution gates |
-| `Scheduler.tsx` | HERMES schedule management, cron rules |
+| `ApprovalCenter.tsx` | Lab-only sandbox diff approvals and delegated command authorization |
+| `Scheduler.tsx` | Read-only DocOps schedule state, controls, and native check evidence |
 | `ServiceCatalog.tsx` | Container service lifecycle (start/stop/rebuild) |
 | `SecurityPolicy.tsx` | Audit log viewer, system reset |
 | `Observability.tsx` | Performance heatmaps, chaos engineering, resource trends |
@@ -110,8 +142,13 @@ All state lives in `App.tsx` via `useState`. There is no Redux, Zustand, or cont
 - `tasks`
 - `messages` (A2A)
 - `services`
-- `metrics`
 - `workflows`
+
+### View-Level Error Boundary
+
+A `ViewErrorBoundary` class component (`src/App.tsx`) wraps the active view returned by `renderContent()`. If any component throws during render, the boundary displays a contained error card instead of white-screening the entire cockpit. The boundary resets its error state when the `viewKey` prop (set to `activeTab`) changes, so switching tabs clears the error and re-attempts the view.
+
+This was added after a visual audit (documented in `AUDIT.md`) found two live crashes: `ServiceCatalog.tsx` crashed on non-string env entries (`variable.split('=')`), and `SecurityPolicy.tsx` crashed because it expected audit logs shaped `{action, userEmail, details}` but the server writes `{level, category, message, agentId}`. Both components were also made shape-tolerant; `SecurityPolicy.tsx` now renders either audit-log shape.
 
 ### Type System (`src/types.ts`)
 
@@ -122,20 +159,22 @@ All domain interfaces are defined in `src/types.ts` and shared between client an
 - **`Task`** — lifecycle with `proposedDiffs[]` and `commandApprovals[]`
 - **`MCPServer` / `MCPProfile`** — tool routing and access control
 - **`Workflow` / `WorkflowStep`** — multi-agent pipeline definitions with conditional branching
-- **`ScheduledTask`** — HERMES cron-like schedules
+- **`ScheduledTask` / `ScheduleRun`** — timezone-aware DocOps checks and their bounded evidence history
 - **`AuditLog`** — categorized security event log
 
 ## Server Startup Sequence
 
 1. `dotenv.config()` loads environment variables
 2. `import { db }` triggers `WorkstationDatabase` constructor → loads/seeds `db.json`, creates workspace files
-3. `startScheduler()` launches the HERMES interval (10-second tick)
-4. Express routes are registered (projects, agents, tasks, workflows, MCP, A2A, schedules, services, audit, observability, config)
+3. `startScheduler()` validates cron state and launches the read-only DocOps interval (10-second tick)
+4. Express routes are registered (harness, projects, agents, tasks, approvals, workflows, MCP, A2A, schedules, services, audit, observability, config)
 5. `startViteServer()` integrates Vite middleware (dev) or static serving (prod) and starts listening on port 3000
 
 ## Important Design Notes
 
 - **No authentication**: The server has no auth middleware. It's designed for local/single-user operation.
 - **Synchronous file I/O**: Database reads/writes use `fs.readFileSync`/`fs.writeFileSync`. This is acceptable for a single-user local workstation but would be a bottleneck under concurrent load.
-- **Mixed real and simulated**: Agent task execution can use real Gemini API calls or fall back to simulation. Container services, MCP tools, and metrics are all simulated with mock data. The observability metrics are procedurally generated with sinusoidal patterns.
+- **Mixed real and simulated**: Mission/repository reads, Crew evidence, native scheduled DocOps checks, and optional Gemini calls are real. Container services, MCP tools, workflows, and metrics remain simulated under `Lab`.
+- **Command authorization is not command execution**: Approval endpoints record selected commands for a future delegated runner. No shell process is started and no success output is fabricated.
+- **Langfuse tracing is real**: When `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` are set, every real Gemini API call is traced to Langfuse via `server/langfuse.ts` (a dependency-free module that posts to the Langfuse ingestion REST API). Tracing is fire-and-forget — it never blocks or affects the agent call.
 - **Workspace files are real**: Unlike the simulated services, the files under `workspaces/` are actual files on disk. Agent diffs are applied to real files, and the file browser reads real directory contents.

@@ -8,8 +8,16 @@ dotenv.config();
 
 import { db } from './server/db';
 import { runAgentTask, applyFileDiff, executeApprovedCommand } from './server/agents';
-import { startScheduler } from './server/scheduler';
-import { MCPServer, Task, ScheduledTask, Project, ContainerService, AuditLog, Workflow } from './src/types';
+import { harness } from './server/harness';
+import { PathAccessError, resolveExistingPathWithinRoot, resolveWritablePathWithinRoot } from './server/paths';
+import {
+  ScheduleBusyError,
+  ScheduleNotFoundError,
+  setScheduleStatus,
+  startScheduler,
+  triggerScheduleNow
+} from './server/scheduler';
+import { MCPServer, Task, Project, ContainerService, AuditLog, Workflow, ApprovalRequest } from './src/types';
 
 const app = express();
 const PORT = 3000;
@@ -18,6 +26,76 @@ app.use(express.json());
 
 // Initialize Background Automation Engine
 startScheduler();
+
+const WORKSPACES_ROOT = path.join(process.cwd(), 'workspaces');
+
+function sendAccessError(res: express.Response, error: unknown): void {
+  if (error instanceof PathAccessError) {
+    res.status(error.statusCode).json({ error: error.message });
+    return;
+  }
+  console.error('Harness access error:', error);
+  res.status(500).json({ error: 'Unable to access the requested resource' });
+}
+
+function workspaceRoot(projPath: string): string {
+  if (!/^[A-Za-z0-9._-]+$/.test(projPath) || projPath === '.' || projPath === '..') {
+    throw new PathAccessError('Invalid workspace identifier', 403);
+  }
+  return resolveExistingPathWithinRoot(WORKSPACES_ROOT, projPath);
+}
+
+// ==========================================
+// 0. External Harness Adapter (Read-Only)
+// ==========================================
+app.get('/api/harness', (req, res) => {
+  const status = harness.getStatus();
+  res.status(status.connected ? 200 : 503).json(status);
+});
+
+app.get('/api/harness/missions', (req, res) => {
+  try {
+    res.json(harness.readMissionBoard());
+  } catch (error) {
+    sendAccessError(res, error);
+  }
+});
+
+app.get('/api/harness/reviews', (req, res) => {
+  try {
+    res.json(harness.listCrewReviews());
+  } catch (error) {
+    sendAccessError(res, error);
+  }
+});
+
+app.get('/api/harness/reviews/:workerId/:runId', (req, res) => {
+  try {
+    res.json(harness.readCrewReview(req.params.workerId, req.params.runId));
+  } catch (error) {
+    sendAccessError(res, error);
+  }
+});
+
+app.get('/api/harness/files', (req, res) => {
+  try {
+    const requestedPath = typeof req.query.path === 'string' ? req.query.path : '';
+    res.json(harness.listFiles(requestedPath));
+  } catch (error) {
+    sendAccessError(res, error);
+  }
+});
+
+app.get('/api/harness/file', (req, res) => {
+  try {
+    if (typeof req.query.path !== 'string' || !req.query.path) {
+      return res.status(400).json({ error: 'Missing path query' });
+    }
+    res.json(harness.readFile(req.query.path));
+  } catch (error) {
+    sendAccessError(res, error);
+  }
+});
 
 // ==========================================
 // 1. Projects & Workspaces Endpoints
@@ -131,52 +209,53 @@ app.delete('/api/projects/:id', (req, res) => {
 // File Browser API
 app.get('/api/workspaces/:projPath/files', (req, res) => {
   const { projPath } = req.params;
-  const projDir = path.join(process.cwd(), 'workspaces', projPath);
-  if (!fs.existsSync(projDir)) return res.status(404).json({ error: 'Workspace directory does not exist' });
+  try {
+    const projDir = workspaceRoot(projPath);
+    const files: any[] = [];
+    function scan(dir: string) {
+      const list = fs.readdirSync(dir);
+      list.forEach(file => {
+        const fullPath = path.join(dir, file);
+        const stat = fs.lstatSync(fullPath);
+        if (stat.isSymbolicLink()) return;
+        const isDir = stat.isDirectory();
 
-  const files: any[] = [];
-  function scan(dir: string) {
-    const list = fs.readdirSync(dir);
-    list.forEach(file => {
-      const fullPath = path.join(dir, file);
-      const stat = fs.statSync(fullPath);
-      const isDir = stat.isDirectory();
-      
-      if (file !== 'node_modules' && file !== '.git' && file !== 'dist') {
-        files.push({
-          name: file,
-          path: path.relative(projDir, fullPath).replace(/\\/g, '/'),
-          isDirectory: isDir,
-          size: stat.size,
-          lastModified: stat.mtime.toISOString(),
-          // Attach simulated ownership
-          ownerAgent: file.includes('crypto') ? 'Claude Code' : undefined,
-          ownerTask: file.includes('crypto') ? 'Implement Rotation Salts' : undefined
-        });
-        if (isDir) {
-          scan(fullPath);
+        if (file !== 'node_modules' && file !== '.git' && file !== 'dist') {
+          files.push({
+            name: file,
+            path: path.relative(projDir, fullPath).replace(/\\/g, '/'),
+            isDirectory: isDir,
+            size: stat.size,
+            lastModified: stat.mtime.toISOString()
+          });
+          if (isDir) {
+            scan(fullPath);
+          }
         }
-      }
-    });
+      });
+    }
+    scan(projDir);
+    res.json(files);
+  } catch (error) {
+    sendAccessError(res, error);
   }
-  scan(projDir);
-  res.json(files);
 });
 
 // Get file contents
 app.get('/api/workspaces/:projPath/file', (req, res) => {
   const { projPath } = req.params;
   const { filePath } = req.query;
-  if (!filePath) return res.status(400).json({ error: 'Missing filePath query' });
-
-  const fullPath = path.join(process.cwd(), 'workspaces', projPath, filePath as string);
-  if (!fs.existsSync(fullPath)) return res.status(404).json({ error: 'File not found' });
+  if (typeof filePath !== 'string' || !filePath) return res.status(400).json({ error: 'Missing filePath query' });
 
   try {
+    const fullPath = resolveExistingPathWithinRoot(workspaceRoot(projPath), filePath);
+    if (!fs.statSync(fullPath).isFile()) {
+      return res.status(400).json({ error: 'Requested path is not a file' });
+    }
     const content = fs.readFileSync(fullPath, 'utf-8');
     res.json({ content });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to read file' });
+  } catch (error) {
+    sendAccessError(res, error);
   }
 });
 
@@ -184,10 +263,12 @@ app.get('/api/workspaces/:projPath/file', (req, res) => {
 app.post('/api/workspaces/:projPath/file', (req, res) => {
   const { projPath } = req.params;
   const { filePath, content } = req.body;
-  if (!filePath || content === undefined) return res.status(400).json({ error: 'Missing parameters' });
+  if (typeof filePath !== 'string' || typeof content !== 'string') return res.status(400).json({ error: 'Missing parameters' });
 
-  const fullPath = path.join(process.cwd(), 'workspaces', projPath, filePath);
   try {
+    const root = workspaceRoot(projPath);
+    const fullPath = resolveWritablePathWithinRoot(root, filePath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, content, 'utf-8');
     db.addAuditLog({
       id: `audit-${Date.now()}`,
@@ -197,8 +278,8 @@ app.post('/api/workspaces/:projPath/file', (req, res) => {
       message: `Directly edited workspace file: /workspaces/${projPath}/${filePath}`
     });
     res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: 'Failed to write file' });
+  } catch (error) {
+    sendAccessError(res, error);
   }
 });
 
@@ -206,35 +287,38 @@ app.post('/api/workspaces/:projPath/file', (req, res) => {
 app.post('/api/workspaces/:projPath/search', (req, res) => {
   const { projPath } = req.params;
   const { query } = req.body;
-  if (!query) return res.json([]);
+  if (typeof query !== 'string' || !query.trim()) return res.json([]);
 
-  const projDir = path.join(process.cwd(), 'workspaces', projPath);
-  if (!fs.existsSync(projDir)) return res.json([]);
-
-  const matches: any[] = [];
-  function searchDir(dir: string) {
-    const list = fs.readdirSync(dir);
-    list.forEach(file => {
-      const fullPath = path.join(dir, file);
-      const stat = fs.statSync(fullPath);
-      if (stat.isDirectory()) {
-        if (file !== 'node_modules' && file !== '.git') searchDir(fullPath);
-      } else {
-        try {
-          const content = fs.readFileSync(fullPath, 'utf-8');
-          if (content.toLowerCase().includes(query.toLowerCase()) || file.toLowerCase().includes(query.toLowerCase())) {
-            matches.push({
-              file: path.relative(projDir, fullPath).replace(/\\/g, '/'),
-              line: content.split('\n').findIndex(l => l.toLowerCase().includes(query.toLowerCase())) + 1,
-              snippet: content.split('\n').find(l => l.toLowerCase().includes(query.toLowerCase()))?.trim() || file
-            });
-          }
-        } catch (e) {}
-      }
-    });
+  try {
+    const projDir = workspaceRoot(projPath);
+    const matches: any[] = [];
+    function searchDir(dir: string) {
+      const list = fs.readdirSync(dir);
+      list.forEach(file => {
+        const fullPath = path.join(dir, file);
+        const stat = fs.lstatSync(fullPath);
+        if (stat.isSymbolicLink()) return;
+        if (stat.isDirectory()) {
+          if (file !== 'node_modules' && file !== '.git') searchDir(fullPath);
+        } else {
+          try {
+            const content = fs.readFileSync(fullPath, 'utf-8');
+            if (content.toLowerCase().includes(query.toLowerCase()) || file.toLowerCase().includes(query.toLowerCase())) {
+              matches.push({
+                file: path.relative(projDir, fullPath).replace(/\\/g, '/'),
+                line: content.split('\n').findIndex(l => l.toLowerCase().includes(query.toLowerCase())) + 1,
+                snippet: content.split('\n').find(l => l.toLowerCase().includes(query.toLowerCase()))?.trim() || file
+              });
+            }
+          } catch {}
+        }
+      });
+    }
+    searchDir(projDir);
+    res.json(matches);
+  } catch (error) {
+    sendAccessError(res, error);
   }
-  searchDir(projDir);
-  res.json(matches);
 });
 
 // ==========================================
@@ -244,7 +328,7 @@ app.get('/api/agents', (req, res) => {
   res.json(db.getAgents());
 });
 
-app.post('/api/agents/:id', (req, res) => {
+app.patch('/api/agents/:id', (req, res) => {
   const { id } = req.params;
   const { authStatus, permissions } = req.body;
   db.updateAgent(id, { authStatus, permissions });
@@ -263,6 +347,104 @@ app.post('/api/agents/:id', (req, res) => {
 // ==========================================
 app.get('/api/tasks', (req, res) => {
   res.json(db.getTasks());
+});
+
+app.get('/api/approvals', (req, res) => {
+  const approvals: ApprovalRequest[] = [];
+  for (const task of db.getTasks()) {
+    const commands = (task.commandApprovals || [])
+      .filter(command => command.status === 'pending')
+      .map(command => command.command);
+    for (const diff of task.proposedDiffs || []) {
+      if (diff.status !== 'pending') continue;
+      approvals.push({
+        id: task.id + ':' + diff.id,
+        taskId: task.id,
+        diffId: diff.id,
+        projectId: task.projectId,
+        title: task.title,
+        createdTime: task.createdTime,
+        proposedCommands: commands,
+        diffBlock: {
+          filePath: diff.file,
+          originalBlock: diff.original,
+          modifiedBlock: diff.modified
+        }
+      });
+    }
+  }
+  res.json(approvals);
+});
+
+app.post('/api/approvals/:taskId/approve', (req, res) => {
+  const { taskId } = req.params;
+  const task = db.getTasks().find(item => item.id === taskId);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const requestedDiffId = typeof req.body?.diffId === 'string' ? req.body.diffId : undefined;
+  const diff = requestedDiffId
+    ? task.proposedDiffs?.find(item => item.id === requestedDiffId)
+    : task.proposedDiffs?.find(item => item.status === 'pending');
+  if (!diff || diff.status !== 'pending') {
+    return res.status(400).json({ error: 'Pending diff not found' });
+  }
+
+  if (!applyFileDiff(taskId, diff.id)) {
+    return res.status(400).json({ error: 'Diff could not be applied' });
+  }
+
+  const allowedCommands = Array.isArray(req.body?.allowedCommands)
+    ? req.body.allowedCommands.filter((command: unknown): command is string => typeof command === 'string')
+    : [];
+  const commandResults = (task.commandApprovals || [])
+    .filter(command => command.status === 'pending' && allowedCommands.includes(command.command))
+    .map(command => ({ command: command.command, ...executeApprovedCommand(taskId, command.id) }));
+
+  const refreshed = db.getTasks().find(item => item.id === taskId);
+  const stillPending = Boolean(
+    refreshed?.proposedDiffs?.some(item => item.status === 'pending') ||
+    refreshed?.commandApprovals?.some(item => item.status === 'pending')
+  );
+  db.updateTask(taskId, {
+    status: stillPending ? 'awaiting-approval' : 'completed',
+    updatedTime: new Date().toISOString()
+  });
+
+  res.json({ success: true, diffId: diff.id, commandResults, stillPending });
+});
+
+app.post('/api/approvals/:taskId/reject', (req, res) => {
+  const { taskId } = req.params;
+  const task = db.getTasks().find(item => item.id === taskId);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const requestedDiffId = typeof req.body?.diffId === 'string' ? req.body.diffId : undefined;
+  const diff = requestedDiffId
+    ? task.proposedDiffs?.find(item => item.id === requestedDiffId)
+    : task.proposedDiffs?.find(item => item.status === 'pending');
+  if (!diff || diff.status !== 'pending') {
+    return res.status(400).json({ error: 'Pending diff not found' });
+  }
+
+  diff.status = 'rejected';
+  const feedback = typeof req.body?.feedback === 'string' ? req.body.feedback.trim() : '';
+  const stillPending = Boolean(task.proposedDiffs?.some(item => item.status === 'pending'));
+  db.updateTask(taskId, {
+    proposedDiffs: [...(task.proposedDiffs || [])],
+    status: stillPending ? 'awaiting-approval' : 'paused',
+    logs: [...task.logs, '[Review] Diff rejected' + (feedback ? ': ' + feedback : '.')],
+    updatedTime: new Date().toISOString()
+  });
+  db.addAuditLog({
+    id: 'audit-' + Date.now() + '-reject',
+    timestamp: new Date().toISOString(),
+    level: 'warn',
+    category: 'policy',
+    message: 'Rejected proposed file change to: "' + diff.file + '"',
+    taskId,
+    agentId: task.agentId
+  });
+  res.json({ success: true, diffId: diff.id, stillPending });
 });
 
 app.post('/api/tasks', (req, res) => {
@@ -690,95 +872,43 @@ app.get('/api/schedules', (req, res) => {
   res.json(db.getSchedules());
 });
 
-app.post('/api/schedules', (req, res) => {
-  const { title, cronExpression, agentId, taskConfig } = req.body;
-  const id = `sched-${Date.now()}`;
-  
-  const nextRun = cronExpression === 'one-shot' ? 
-    new Date(Date.now() + 60 * 1000).toISOString() : 
-    new Date(Date.now() + 120 * 60 * 1000).toISOString();
+app.post('/api/schedules/:id/toggle', (req, res) => {
+  const { id } = req.params;
+  const sched = db.getSchedules().find(s => s.id === id);
+  if (!sched) {
+    res.status(404).json({ error: `Schedule not found: ${id}` });
+    return;
+  }
 
-  const newSchedule: ScheduledTask = {
-    id,
-    title,
-    cronExpression,
-    status: 'active',
-    agentId,
-    taskConfig,
-    nextRun
-  };
-
-  db.addSchedule(newSchedule);
+  const nextStatus = sched.status === 'active' ? 'paused' : 'active';
+  const updated = setScheduleStatus(id, nextStatus);
   db.addAuditLog({
     id: `audit-${Date.now()}`,
     timestamp: new Date().toISOString(),
     level: 'info',
     category: 'policy',
-    message: `Registered automated HERMES job schedule: "${title}"`
+    message: `DocOps schedule "${sched.title}" is now ${nextStatus}`
   });
-
-  res.status(201).json(newSchedule);
+  res.json(updated);
 });
 
-app.post('/api/schedules/:id/toggle', (req, res) => {
+app.post('/api/schedules/:id/trigger', async (req, res) => {
   const { id } = req.params;
-  const sched = db.getSchedules().find(s => s.id === id);
-  if (sched) {
-    const nextStatus = sched.status === 'active' ? 'paused' : 'active';
-    db.updateSchedule(id, { status: nextStatus });
-    db.addAuditLog({
-      id: `audit-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      level: 'info',
-      category: 'policy',
-      message: `Toggled automation schedule: "${sched.title}" -> ${nextStatus.toUpperCase()}`
-    });
+  try {
+    const run = await triggerScheduleNow(id, 'manual');
+    res.json(run);
+  } catch (error) {
+    if (error instanceof ScheduleNotFoundError) {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    if (error instanceof ScheduleBusyError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    console.error('[DocOps Scheduler] Manual trigger failed:', error);
+    res.status(502).json({ error: error instanceof Error ? error.message : 'DocOps check failed' });
   }
-  res.json({ success: true });
-});
-
-app.post('/api/schedules/:id/trigger', (req, res) => {
-  const { id } = req.params;
-  const sched = db.getSchedules().find(s => s.id === id);
-  if (sched) {
-    // Force trigger manually right now
-    const newTaskId = `task-sched-manual-${Date.now()}`;
-    const manualTask: Task = {
-      id: newTaskId,
-      projectId: sched.taskConfig.projectId,
-      title: `[MANUAL SCHEDULE TRIGGER] ${sched.taskConfig.title}`,
-      description: sched.taskConfig.description,
-      agentId: sched.agentId,
-      status: 'pending',
-      mode: sched.taskConfig.mode as any,
-      mcpProfileId: 'profile-standard',
-      createdTime: new Date().toISOString(),
-      updatedTime: new Date().toISOString(),
-      logs: [
-        `[HERMES Automation] User forced manual execution of schedule: "${sched.title}"`,
-        `[HERMES Automation] Dispatching agent job...`
-      ]
-    };
-    db.addTask(manualTask);
-    runAgentTask(newTaskId);
-
-    db.updateSchedule(id, { lastRun: new Date().toISOString() });
-    
-    db.addAuditLog({
-      id: `audit-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      level: 'info',
-      category: 'task',
-      message: `Manually triggered automated job: "${sched.title}"`
-    });
-  }
-  res.json({ success: true });
-});
-
-app.delete('/api/schedules/:id', (req, res) => {
-  const { id } = req.params;
-  db.deleteSchedule(id);
-  res.json({ success: true });
 });
 
 // ==========================================

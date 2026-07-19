@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, Folder, Layers, Shield, Cpu, Bot, 
-  CheckSquare, Clock, HardDrive, ShieldCheck, Activity, HelpCircle, GitBranch
+  CheckSquare, Clock, HardDrive, ShieldCheck, Activity, HelpCircle, GitBranch,
+  BookOpen, Menu, X
 } from 'lucide-react';
 
 import Dashboard from './components/Dashboard';
@@ -18,14 +19,17 @@ import SecurityPolicy from './components/SecurityPolicy';
 import Observability from './components/Observability';
 import DocCenter from './components/DocCenter';
 import WorkflowComposer from './components/WorkflowComposer';
+import RepositoryBrowser from './components/RepositoryBrowser';
+import CrewReviewQueue from './components/CrewReviewQueue';
 
 import { 
   Project, Agent, MCPServer, MCPProfile, Task, 
-  A2AMessage, ContainerService, SystemMetrics, Workflow 
+  A2AMessage, ContainerService, Workflow
 } from './types';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [navOpen, setNavOpen] = useState(false);
   
   // App States
   const [projects, setProjects] = useState<Project[]>([]);
@@ -36,7 +40,6 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [messages, setMessages] = useState<A2AMessage[]>([]);
   const [services, setServices] = useState<ContainerService[]>([]);
-  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
 
   useEffect(() => {
@@ -60,14 +63,12 @@ export default function App() {
     fetch('/api/tasks').then(res => res.json()).then(data => setTasks(data)).catch(() => {});
     fetch('/api/a2a/messages').then(res => res.json()).then(data => setMessages(data)).catch(() => {});
     fetch('/api/services').then(res => res.json()).then(data => setServices(data)).catch(() => {});
-    fetch('/api/metrics').then(res => res.json()).then(data => setMetrics(data)).catch(() => {});
     fetch('/api/workflows').then(res => res.json()).then(data => setWorkflows(data)).catch(() => {});
   };
 
   const syncDynamicData = () => {
     fetch('/api/tasks').then(res => res.json()).then(data => setTasks(data)).catch(() => {});
     fetch('/api/a2a/messages').then(res => res.json()).then(data => setMessages(data)).catch(() => {});
-    fetch('/api/metrics').then(res => res.json()).then(data => setMetrics(data)).catch(() => {});
     fetch('/api/services').then(res => res.json()).then(data => setServices(data)).catch(() => {});
     fetch('/api/workflows').then(res => res.json()).then(data => setWorkflows(data)).catch(() => {});
   };
@@ -156,24 +157,30 @@ export default function App() {
       .catch(() => {});
   };
 
-  const handleApproveDiff = (taskId: string, allowedCommands: string[]) => {
-    fetch(`/api/approvals/${taskId}/approve`, {
+  const handleApproveDiff = async (taskId: string, diffId: string, allowedCommands: string[]) => {
+    const response = await fetch(`/api/approvals/${taskId}/approve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ allowedCommands })
-    })
-      .then(() => loadAllData())
-      .catch(() => {});
+      body: JSON.stringify({ diffId, allowedCommands })
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || 'Approval failed');
+    }
+    loadAllData();
   };
 
-  const handleRejectDiff = (taskId: string, feedback: string) => {
-    fetch(`/api/approvals/${taskId}/reject`, {
+  const handleRejectDiff = async (taskId: string, diffId: string, feedback: string) => {
+    const response = await fetch(`/api/approvals/${taskId}/reject`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ feedback })
-    })
-      .then(() => loadAllData())
-      .catch(() => {});
+      body: JSON.stringify({ diffId, feedback })
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || 'Rejection failed');
+    }
+    loadAllData();
   };
 
   const handleToggleService = (id: string) => {
@@ -182,27 +189,43 @@ export default function App() {
       .catch(() => {});
   };
 
-  const menuItems = [
-    { id: 'dashboard', label: 'SYSTEM SUMMARY', icon: LayoutDashboard },
-    { id: 'projects', label: 'WORKSPACES REGISTRY', icon: Folder },
-    { id: 'workspaces', label: 'EXPLORER & WIKI', icon: HardDrive },
-    { id: 'agents', label: 'AGENT CONSOLES', icon: Layers },
-    { id: 'a2a', label: 'A2A ROUTER BUS', icon: ShieldCheck },
-    { id: 'mcp', label: 'MCP SERVER GATEWAY', icon: Cpu },
-    { id: 'tasks', label: 'TASK WORKBENCH', icon: Bot },
-    { id: 'workflow-composer', label: 'WORKFLOW COMPOSER', icon: GitBranch },
-    { id: 'approvals', label: 'STAGED APPROVALS', icon: CheckSquare },
-    { id: 'scheduler', label: 'HERMES AUTOMATOR', icon: Clock },
-    { id: 'services', label: 'STACK CONTAINERS', icon: Layers },
-    { id: 'security', label: 'CONTAINMENT SECURITY', icon: Shield },
-    { id: 'observability', label: 'OBSERVABILITY TRACE', icon: Activity },
-    { id: 'docs', label: 'ENVIRONMENT GUIDE', icon: HelpCircle },
+  const menuSections = [
+    {
+      label: 'Operate',
+      items: [
+        { id: 'dashboard', label: 'DOCOPS BOARD', icon: LayoutDashboard },
+        { id: 'repository', label: 'REPOSITORY', icon: BookOpen },
+        { id: 'reviews', label: 'EVIDENCE REVIEW', icon: CheckSquare },
+        { id: 'tasks', label: 'RUNS', icon: Bot },
+        { id: 'scheduler', label: 'SCHEDULES', icon: Clock },
+        { id: 'observability', label: 'TRACES', icon: Activity }
+      ]
+    },
+    {
+      label: 'Lab',
+      items: [
+        { id: 'approvals', label: 'SANDBOX APPROVALS', icon: CheckSquare },
+        { id: 'workflow-composer', label: 'WORKFLOW COMPOSER', icon: GitBranch },
+        { id: 'agents', label: 'AGENT CONSOLES', icon: Layers },
+        { id: 'mcp', label: 'MCP GATEWAY', icon: Cpu },
+        { id: 'a2a', label: 'A2A ROUTER', icon: ShieldCheck },
+        { id: 'workspaces', label: 'SANDBOX FILES', icon: HardDrive },
+        { id: 'projects', label: 'SANDBOX REGISTRY', icon: Folder },
+        { id: 'services', label: 'CONTAINERS', icon: Layers },
+        { id: 'security', label: 'POLICY', icon: Shield },
+        { id: 'docs', label: 'GUIDE', icon: HelpCircle }
+      ]
+    }
   ];
 
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard onNavigate={setActiveTab} metrics={metrics} services={services} />;
+        return <Dashboard onNavigate={setActiveTab} />;
+      case 'repository':
+        return <RepositoryBrowser />;
+      case 'reviews':
+        return <CrewReviewQueue />;
       case 'workflow-composer':
         return (
           <WorkflowComposer
@@ -280,121 +303,127 @@ export default function App() {
       case 'docs':
         return <DocCenter />;
       default:
-        return <Dashboard onNavigate={setActiveTab} metrics={metrics} services={services} />;
+        return <Dashboard onNavigate={setActiveTab} />;
     }
   };
 
   const awaitingApprovalsCount = tasks.filter(t => t.status === 'awaiting-approval').length;
+  const isCanonicalContext = activeTab === 'dashboard' || activeTab === 'repository' || activeTab === 'reviews' || activeTab === 'scheduler';
+  const currentContext = isCanonicalContext
+    ? 'MCQUEENYML'
+    : selectedProject?.name.toUpperCase().replace(/\s+/g, '_') || 'AGENTIC_WORKSTATION';
+
+  const selectTab = (id: string) => {
+    setActiveTab(id);
+    setNavOpen(false);
+  };
 
   return (
     <div className="flex h-screen bg-[#E4E3E0] text-[#141414] overflow-hidden font-sans border border-[#141414]">
+      {navOpen && (
+        <button
+          aria-label="Close navigation"
+          className="fixed inset-0 z-30 bg-black/35 md:hidden"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
       {/* Sidebar navigation */}
-      <aside className="w-64 bg-[#DCDAD7] border-r border-[#141414] flex flex-col justify-between shrink-0 h-full text-[#141414] select-none">
+      <aside className={`fixed inset-y-0 left-0 z-40 flex h-full w-72 shrink-0 flex-col justify-between border-r border-[#141414] bg-[#DCDAD7] text-[#141414] transition-transform md:static md:z-auto md:w-64 md:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex flex-col h-full overflow-hidden">
           {/* Logo brand */}
-          <div className="p-6 border-b border-[#141414] shrink-0 bg-[#CEC9C2]">
-            <h1 className="font-serif italic text-xs tracking-widest uppercase opacity-60 text-[#141414]">Workstation</h1>
-            <div className="mt-2 font-mono text-base font-extrabold leading-none text-[#141414] tracking-tight">
-              AGENT COCKPIT <span className="text-[10px] font-semibold opacity-60">v1.0</span>
+          <div className="flex items-start justify-between border-b border-[#141414] bg-[#CEC9C2] p-5 shrink-0">
+            <div>
+              <h1 className="font-serif italic text-xs tracking-widest uppercase opacity-60 text-[#141414]">Harness</h1>
+              <div className="mt-2 font-mono text-base font-extrabold leading-none text-[#141414] tracking-tight">
+                DOCOPS <span className="text-[10px] font-semibold opacity-60">LOCAL</span>
+              </div>
             </div>
+            <button onClick={() => setNavOpen(false)} aria-label="Close navigation" className="p-1 md:hidden"><X size={18} /></button>
           </div>
 
           {/* Navigation items list */}
           <nav className="flex-1 overflow-y-auto py-2">
-            <div className="px-6 py-2 text-[10px] uppercase font-bold text-[#141414] opacity-40 tracking-widest font-mono">Main Console</div>
-            {menuItems.map(item => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              const hasBadge = item.id === 'approvals' && awaitingApprovalsCount > 0;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full text-left px-6 py-3 border-b border-[#141414] text-xs font-mono tracking-tight transition flex items-center justify-between ${
-                    isActive 
-                      ? 'bg-[#141414] text-[#E4E3E0] font-bold' 
-                      : 'bg-transparent text-[#141414] hover:bg-black/5'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon size={14} className={isActive ? 'text-[#E4E3E0] shrink-0' : 'text-[#141414] opacity-70 shrink-0'} />
-                    <span>{item.label}</span>
-                  </div>
-                  {hasBadge && (
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                      isActive 
-                        ? 'bg-amber-400 text-[#141414]' 
-                        : 'bg-amber-500/15 text-amber-800 border border-amber-500/30'
-                    }`}>
-                      {awaitingApprovalsCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {menuSections.map(section => (
+              <div key={section.label} className="mb-2">
+                <div className="px-6 py-2 text-[10px] uppercase font-bold text-[#141414] opacity-40 tracking-widest font-mono">{section.label}</div>
+                {section.items.map(item => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  const hasBadge = item.id === 'approvals' && awaitingApprovalsCount > 0;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectTab(item.id)}
+                      className={`w-full text-left px-6 py-3 border-b border-[#141414] text-xs font-mono tracking-tight transition flex items-center justify-between ${
+                        isActive
+                          ? 'bg-[#141414] text-[#E4E3E0] font-bold'
+                          : 'bg-transparent text-[#141414] hover:bg-black/5'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Icon size={14} className={isActive ? 'text-[#E4E3E0] shrink-0' : 'text-[#141414] opacity-70 shrink-0'} />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      {hasBadge && (
+                        <span className={`ml-2 px-1.5 py-0.5 text-[9px] font-bold ${
+                          isActive
+                            ? 'bg-amber-400 text-[#141414]'
+                            : 'bg-amber-500/15 text-amber-800 border border-amber-500/30'
+                        }`}>
+                          {awaitingApprovalsCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
         {/* Footer info user */}
         <div className="p-6 border-t border-[#141414] bg-[#CEC9C2] text-[10px] font-mono text-[#141414] space-y-1 shrink-0">
           <div className="flex justify-between">
-            <span>OPERATOR:</span>
-            <span className="text-zinc-800 font-bold">Kadenvh03</span>
-          </div>
-          <div className="flex justify-between">
-            <span>NETWORK STATE:</span>
+            <span>ADAPTER:</span>
             <span className="text-[#141414] font-bold flex items-center gap-1.5">
-              <span className="w-2 h-2 bg-emerald-600 rounded-full animate-pulse inline-block" /> ISOLATED
+              <span className="w-2 h-2 bg-emerald-600 rounded-full inline-block" /> CONNECTED
             </span>
           </div>
+          <div className="flex justify-between"><span>WRITE MODE:</span><span className="font-bold">APPROVAL ONLY</span></div>
         </div>
       </aside>
 
       {/* Main workspace panels */}
       <main className="flex-1 overflow-hidden bg-[#E4E3E0] flex flex-col h-full text-[#141414]">
         {/* Dynamic Context Header */}
-        <header className="h-14 border-b border-[#141414] flex items-center justify-between px-8 bg-[#E4E3E0] shrink-0 select-none">
-          <div className="flex items-center space-x-4">
-            <span className="font-serif italic text-sm text-[#141414]">Current Context:</span>
+        <header className="h-14 border-b border-[#141414] flex items-center justify-between gap-3 px-3 sm:px-5 lg:px-8 bg-[#E4E3E0] shrink-0 select-none">
+          <div className="flex min-w-0 items-center gap-3">
+            <button onClick={() => setNavOpen(true)} aria-label="Open navigation" className="shrink-0 p-1 md:hidden"><Menu size={19} /></button>
+            <span className="font-serif italic text-sm text-[#141414] hidden sm:inline">Context:</span>
             <span className="font-mono font-bold bg-[#141414] text-[#E4E3E0] px-2.5 py-1 text-xs">
-              {selectedProject ? selectedProject.name.toUpperCase().replace(/\s+/g, '_') : 'PRJ_QUANTUM_CORE_V2'}
+              {currentContext}
             </span>
-            <span className="text-xs opacity-50 text-[#141414] hidden sm:inline">/</span>
-            <span className="font-mono text-xs text-[#141414] hidden sm:inline">branch: main</span>
           </div>
-          <div className="flex items-center space-x-6">
+          <div className="flex items-center gap-4 sm:gap-6">
             <div className="text-right">
-              <div className="text-[9px] uppercase opacity-50 leading-none">Runtime Latency</div>
-              <div className="font-mono text-xs font-bold text-[#141414]">12ms</div>
+              <div className="text-[9px] uppercase opacity-50 leading-none">Mode</div>
+              <div className="font-mono text-xs font-bold text-[#141414]">{isCanonicalContext ? 'READ ONLY' : 'LAB'}</div>
             </div>
-            <div className="text-right">
-              <div className="text-[9px] uppercase opacity-50 leading-none">Active Workers</div>
-              <div className="font-mono text-xs font-bold text-[#141414]">
-                {agents.length.toString().padStart(2, '0')} / 12
-              </div>
-            </div>
+            <div className="hidden text-right sm:block"><div className="text-[9px] uppercase opacity-50 leading-none">Agents</div><div className="font-mono text-xs font-bold">{agents.length}</div></div>
           </div>
         </header>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-hidden p-6 relative bg-[#E4E3E0]">
-          <div className="absolute inset-0 overflow-y-auto p-6">
+        <div className="flex-1 overflow-hidden relative bg-[#E4E3E0]">
+          <div className="absolute inset-0 overflow-y-auto p-3 sm:p-5 lg:p-6">
             {renderContent()}
           </div>
         </div>
 
         {/* System Status Footer */}
-        <footer className="h-10 border-t border-[#141414] flex items-center justify-between px-6 bg-[#CEC9C2] text-[10px] font-mono text-[#141414] shrink-0 select-none">
-          <div className="flex space-x-6">
-            <span>SYSTEM: SECURE</span>
-            <span>UPTIME: 108:12:44</span>
-            <span>VOLUME: workspace-data (4.2GB)</span>
-          </div>
-          <div className="flex items-center space-x-4">
-            <span>A2A ROUTER: ACTIVE</span>
-            <span>DB: READY</span>
-            <span className="bg-[#141414] text-[#E4E3E0] px-2 py-0.5 text-[9px] uppercase tracking-wider font-bold">SANDBOX ISOLATION ACTIVE</span>
-          </div>
+        <footer className="h-9 border-t border-[#141414] flex items-center justify-between gap-3 px-3 sm:px-6 bg-[#CEC9C2] text-[9px] sm:text-[10px] font-mono text-[#141414] shrink-0 select-none">
+          <div className="truncate">SOURCE AUTHORITY: MCQUEENYML</div>
+          <div className="flex shrink-0 items-center gap-3"><span className="hidden sm:inline">LOCALHOST</span><span className="bg-[#141414] text-[#E4E3E0] px-2 py-0.5 text-[9px] font-bold">EXPLICIT APPROVAL</span></div>
         </footer>
       </main>
     </div>

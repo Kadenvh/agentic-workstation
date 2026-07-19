@@ -45,7 +45,7 @@ Tasks are the central unit of work. Defined in `src/types.ts`:
 
 ```
 pending → running → awaiting-approval → completed
-                                    ↘ (reject) → stays awaiting-approval
+                                    ↘ (final reject) → paused
 ```
 
 ### Task Modes
@@ -74,6 +74,7 @@ When `GEMINI_API_KEY` is set and the agent's `authStatus` is not `mock-mode`:
 
 - Sends a structured prompt to `models/gemini-3.5-flash` with the full file context.
 - Uses a JSON response schema (`Type.OBJECT`) requiring: `thoughtProcess`, `proposedDiffs[]`, `recommendedCommand`, `resultSummary`.
+- After the Gemini response, calls `traceGeneration()` from `server/langfuse.ts` (fire-and-forget, `void`) to send the trace + generation pair to Langfuse — includes model name, prompt, response text, token usage counts, and metadata (taskId, taskTitle, project). This is a no-op when Langfuse keys are not configured.
 - Parses the response into `proposedDiffs` and `commandApprovals`.
 - Sets task status to `awaiting-approval`.
 
@@ -89,25 +90,30 @@ When no API key is present or the agent is in `mock-mode`:
   - Crawler/scraper tasks → proposes retry logic in `crawler.js`
 - Produces mock command recommendations (e.g., `npm run test:crypto`).
 
-### Approval Workflow
+### Crew Evidence Review
+
+The primary `Evidence Review` surface is separate from the task pipeline below. It reads the latest
+mission-projected Crew results from `reports/crew-runs/<worker>/` through `HarnessAdapter`. These
+results provide summaries, recommendations, validation records, and reports, but no target path,
+reviewed baseline, or patch. The UI therefore provides inspection only and never fabricates an
+approve/apply action from narrative evidence.
+
+### Lab Approval Workflow
 
 After execution, tasks contain `proposedDiffs[]` and `commandApprovals[]`, each with `status: 'pending'`.
 
 **File Diff Approval** (`applyFileDiff` in `server/agents.ts`):
 1. Finds the diff by ID within the task.
-2. Locates the target file on disk under `workspaces/<project-path>/<diff.file>`.
-3. If the file exists and contains the `original` text, replaces it with `modified`.
-4. If the file is new or doesn't match, overwrites with `modified` content.
+2. Resolves the target under `workspaces/<project-path>` and rejects traversal or symlink escapes.
+3. If the file exists and still contains the reviewed `original` text, replaces it with `modified`.
+4. Rejects the operation when the baseline changed, or when a proposed new file now exists.
 5. Creates parent directories if needed.
 6. Sets diff status to `approved`, appends a log entry, and creates a security audit log.
 
 **Command Approval** (`executeApprovedCommand` in `server/agents.ts`):
 1. Finds the command by ID within the task.
-2. Returns simulated output from a lookup table:
-   - `npm run test:crypto` → mock Jest-style test output (3 passing)
-   - `node crawler.js` → mock crawler initialization output
-   - Any other command → generic sandbox CLI success output
-3. Sets task status to `completed`.
+2. Records authorization in the task and audit ledger.
+3. Returns an explicit deferred-execution result. No command process is started because no delegated runner is attached.
 
 Rejecting either diffs or commands sets their status to `rejected` and logs a warning-level audit entry.
 
@@ -144,23 +150,29 @@ The visual workflow designer is in `src/components/WorkflowComposer.tsx` (53KB, 
 
 ## HERMES Scheduler (`server/scheduler.ts`)
 
-The scheduler is a background interval that starts on server boot:
+The scheduler is a read-only DocOps health runner that starts on server boot:
 
 - **Tick interval**: 10 seconds
-- **Logic**: For each schedule with `status: 'active'`, checks if `nextRun <= now`. If so:
-  1. Creates an automated task (`[AUTOMATED]` prefix)
-  2. Calls `runAgentTask()` asynchronously
-  3. Updates `lastRun` to now and increments `nextRun` by 24 hours
-  4. Logs an audit entry
+- **Cron semantics**: `cron-parser` calculates the next occurrence using each schedule's IANA timezone.
+- **Execution**: `server/docops-jobs.ts` calls McQueenyML's native
+  `GET /api/agents/docops-check` endpoint and validates its response.
+- **Mutation boundary**: A result is rejected unless it proves an empty changed-file set and
+  false source, evidence, database, git, and GitHub write flags.
+- **Persistence**: The workstation records running/completed state and keeps the 12 newest
+  results in `runtime-state/db.json`.
+- **Concurrency**: A schedule cannot overlap itself. A concurrent manual trigger returns HTTP 409.
+
+The scheduler does not create `Task` records, call `runAgentTask()`, invoke Crew workers, or
+write to the mounted McQueenyML checkout.
 
 ### Seed Schedules
 
-| Schedule | Agent | Cron | Status | Purpose |
-|----------|-------|------|--------|---------|
-| Daily Code Documentation Indexer | OpenWiki | `0 2 * * *` | active | Daily doc scan and architecture map generation |
-| Bi-Hourly Git Conflict Detector | HERMES | `*/120 * * * *` | paused | Git branch health check for drift detection |
+| Schedule | Cron | Default timezone | Status | Purpose |
+|----------|------|------------------|--------|---------|
+| DocOps strict health check | `0 8 * * *` | `America/Chicago` | active | Native strict DocOps checks with local evidence history |
 
-Schedules can also be triggered manually via `POST /api/schedules/:id/trigger`, which creates a `[MANUAL SCHEDULE TRIGGER]` task and runs it immediately.
+Schedules can also be triggered manually via `POST /api/schedules/:id/trigger`. The request
+waits for the native check and returns the recorded run; it does not dispatch an agent task.
 
 ## MCP (Model Context Protocol)
 

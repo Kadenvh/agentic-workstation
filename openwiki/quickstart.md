@@ -1,10 +1,15 @@
-# Containerized Agent Workstation — Quickstart
+# DocOps Harness - Quickstart
 
 ## What Is This?
 
-The **Containerized Agent Workstation Orchestrator** is a browser-based GUI and runtime for orchestrating multiple AI coding agents. It provides a single-port unified server that combines a React dashboard, a REST API, a JSON-backed state database, an agent task pipeline with approval gates, MCP (Model Context Protocol) server routing, agent-to-agent (A2A) communication, visual workflow composition, automated scheduling, and an observability dashboard with chaos engineering simulations.
+The **DocOps Harness** is a local browser-based operating surface for McQueenyML mission state,
+crew evidence, canonical source context, and explicit human review. It reads the existing
+McQueenyML checkout through a narrow adapter instead of cloning or taking ownership of it.
 
-The system integrates with **Google Gemini** for real LLM-powered code synthesis and **Langfuse** for LLM tracing and observability. When no API key is configured, it falls back to a high-fidelity simulation mode that produces realistic proposed diffs and command outputs.
+The original agent-workstation experiments remain available under `Lab`. Gemini-backed task
+proposals and Langfuse tracing can be configured. Native scheduled DocOps checks are read-only;
+service, MCP, A2A, workflow, and observability simulations remain visibly separate from the primary DocOps surface. Approved
+commands are authorization records only; no command runner is currently attached.
 
 ## Tech Stack
 
@@ -14,7 +19,7 @@ The system integrates with **Google Gemini** for real LLM-powered code synthesis
 | Frontend | React 19 + Vite 6 + Tailwind CSS 4 |
 | AI Engine | `@google/genai` (Gemini API) |
 | State Storage | JSON file (`runtime-state/db.json`) |
-| Tracing | Langfuse (self-hosted via Docker Compose) |
+| Tracing | Langfuse v2 (self-hosted via Docker Compose with Postgres) |
 | Visualization | Recharts, D3.js |
 | Deployment | Docker Compose (workstation + Langfuse + Postgres) |
 
@@ -24,17 +29,20 @@ The system integrates with **Google Gemini** for real LLM-powered code synthesis
 
 ```bash
 cp .env.example .env
-# Edit .env with your GEMINI_API_KEY and Langfuse secrets
+# Confirm MCQUEENYML_HOST_ROOT (default C:/McQueenyML)
+# Add Gemini and Langfuse settings only when those optional integrations are needed
+# Set LANGFUSE_INIT_* to headlessly provision the Langfuse org/project/API keys on first boot
 docker compose up -d --build
 ```
 
 - **Workstation UI:** http://localhost:3000
-- **Langfuse Console:** http://localhost:3010
+- **Langfuse Console:** http://localhost:3010 (log in with `LANGFUSE_INIT_USER_EMAIL` / `LANGFUSE_INIT_USER_PASSWORD`)
 
 ### Bare Metal
 
 ```bash
 npm install
+$env:MCQUEENYML_ROOT = 'C:/McQueenyML'
 npm run dev      # Development with live TSX transpilation
 # or
 npm run build && npm run start   # Production build
@@ -44,13 +52,16 @@ The server listens on port **3000** in both modes.
 
 ## Core Concepts
 
-- **Agents** — Virtual coding agents (Claude Code, Codex, Crush, HERMES, OpenWiki, Wiki) each with permissions, trust scores, and MCP profiles.
-- **Tasks** — Units of work assigned to an agent on a project. Tasks progress through a lifecycle with approval gates before file mutations or command execution.
+- **DocOps board** - Live missions, crew registry, evidence, and acceptance counts from McQueenyML's generated mission artifact.
+- **Canonical repository** - Read-only, filtered source and documentation access to the mounted McQueenyML checkout.
+- **Evidence Review** - Validated Crew result summaries, recommendations, checks, candidate truth surfaces, requests, and reports. Evidence is read-only because current results contain no exact file diffs.
+- **Agents** — Experimental coding-agent records with permissions, trust scores, and MCP profiles under `Lab`.
+- **Tasks** — Units of work assigned to an agent on a project. Tasks progress through approval gates before file mutations or command authorization.
 - **MCP Servers & Profiles** — Model Context Protocol servers provide tools (file read/write, shell execution, HTTP fetch). Profiles bundle allowed tools per agent.
 - **A2A Messages** — Agent-to-agent communication channel for delegation, status updates, and handoffs.
 - **Workflows** — Multi-step visual pipelines combining sequential, parallel, conditional, and handoff steps across multiple agents.
-- **Scheduler (HERMES)** — Background automation engine that triggers scheduled tasks on a cron-like interval.
-- **Approval Center** — Where proposed file diffs and shell commands await human approval before being applied to disk.
+- **DocOps Schedules** - Timezone-aware native McQueenyML health checks with bounded local evidence and no worker authority.
+- **Sandbox Approvals** - Lab task diffs can be accepted into bounded sample workspaces. Command selections record authorization for a future delegated runner.
 - **Observability** — Real-time metrics, performance heatmaps, and chaos engineering stress simulations.
 
 ## Key Directories
@@ -58,15 +69,20 @@ The server listens on port **3000** in both modes.
 | Path | Purpose |
 |------|---------|
 | `server.ts` | Main Express server — all REST API routes and Vite integration |
-| `server/agents.ts` | Agent task execution, Gemini integration, diff application |
+| `server/harness.ts` | Read-only McQueenyML mission and repository adapter |
+| `server/docops-jobs.ts` | Native DocOps API validation and timezone-aware cron calculation |
+| `server/paths.ts` | Canonical workspace path containment |
+| `server/agents.ts` | Agent task execution, Gemini integration, diff application, Langfuse trace calls |
 | `server/db.ts` | JSON file database class, seed data, workspace file initialization |
-| `server/scheduler.ts` | HERMES background scheduler |
+| `server/langfuse.ts` | LLM trace ingestion to Langfuse (no-op when keys absent, never blocks agent calls) |
+| `server/scheduler.ts` | Read-only DocOps check scheduler and local run history |
 | `src/` | React frontend (App.tsx + 14 feature components) |
 | `src/types.ts` | All TypeScript domain interfaces |
 | `runtime-state/` | Persisted `db.json` (all state) |
 | `workspaces/` | Physical project directories agents operate on |
+| `C:/McQueenyML` | Default external source authority; mounted read-only in Docker |
 | `Dockerfile` | Multi-stage build (builder → runner) |
-| `docker-compose.yml` | Workstation + Langfuse + Postgres stack |
+| `docker-compose.yml` | Workstation + existing Langfuse v2/Postgres stack |
 
 ## Documentation Index
 
@@ -78,8 +94,10 @@ The server listens on port **3000** in both modes.
 ## For Future Agents
 
 When modifying this codebase:
-1. Start with `server.ts` to understand all API routes and the server bootstrap.
+1. Start with `PLAN.md`, then `server/harness.ts` and `server.ts` to understand the product boundary and API bootstrap.
 2. Read `src/types.ts` for the complete domain model.
 3. Check `server/db.ts` for seed data and the persistence layer.
-4. The frontend polls `/api/tasks`, `/api/a2a/messages`, `/api/metrics`, `/api/services`, and `/api/workflows` every 5 seconds — changes to those endpoints affect real-time UI updates.
-5. Agent task execution in `server/agents.ts` has two modes: real Gemini API calls and local simulation fallback. Both must produce proposed diffs that go through the approval workflow.
+4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state is synchronized separately.
+5. Agent task execution in `server/agents.ts` has two modes: real Gemini API calls and local simulation fallback. Both must produce proposed diffs that go through the approval workflow. Real Gemini calls are traced to Langfuse via `server/langfuse.ts`.
+6. `AUDIT.md` contains a visual audit of real-vs-simulated surfaces and known structural findings.
+7. `PLAN.md` documents the strategic direction (DocOps/MISSIONS operating surface) and the hardening backlog. Check the open security items before exposing the app beyond localhost.
