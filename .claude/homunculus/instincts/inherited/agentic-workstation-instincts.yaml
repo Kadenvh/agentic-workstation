@@ -1,0 +1,415 @@
+# Instincts generated from https://github.com/Kadenvh/agentic-workstation
+# Generated: 2026-07-19T08:40:12.811Z
+# Version: 2.0
+# NOTE: This file supplements (does not replace) any existing curated instincts.
+# High-confidence manually curated instincts should be preserved alongside these.
+
+---
+id: agentic-workstation-commit-conventional
+trigger: "when writing a commit message"
+confidence: 0.85
+domain: git
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Commit Conventional
+
+## Action
+
+Use conventional commit format with prefixes: feat
+
+## Evidence
+
+- 1 commits analyzed
+- Detected conventional commit pattern
+- Examples: feat: adopt McQueenyML DocOps harness
+
+---
+id: agentic-workstation-commit-length
+trigger: "when writing a commit message"
+confidence: 0.6
+domain: git
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Commit Length
+
+## Action
+
+Keep commit messages concise (~37 characters)
+
+## Evidence
+
+- Average commit message length: 37 chars
+- Based on 1 commits
+
+---
+id: agentic-workstation-naming-files
+trigger: "when creating a new file"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Naming Files
+
+## Action
+
+Use camelCase naming convention
+
+## Evidence
+
+- Analyzed file naming patterns in repository
+- Dominant pattern: camelCase
+
+---
+id: agentic-workstation-import-relative
+trigger: "when importing modules"
+confidence: 0.75
+domain: code-style
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Import Relative
+
+## Action
+
+Use relative imports for project files
+
+## Evidence
+
+- Import analysis shows relative import pattern
+- Example: import { x } from '../lib/x'
+
+---
+id: agentic-workstation-export-style
+trigger: "when exporting from a module"
+confidence: 0.7
+domain: code-style
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Export Style
+
+## Action
+
+Prefer named exports
+
+## Evidence
+
+- Export pattern analysis
+- Dominant style: named
+
+---
+id: agentic-workstation-arch-type-based
+trigger: "when adding new code"
+confidence: 0.8
+domain: architecture
+source: repo-analysis
+source_repo: https://github.com/Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Arch Type Based
+
+## Action
+
+Place code in the appropriate type folder (components/, services/, utils/, etc.)
+
+## Evidence
+
+- Type-based module organization detected
+- Folders: components
+
+---
+id: agentic-workstation-instinct-camelcase-files
+trigger: "When creating a new file in the codebase"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Camelcase Files
+
+## Action
+
+Name the file using camelCase
+
+## Evidence
+
+- Pattern in namingConventions.files: camelCase
+
+---
+id: agentic-workstation-instinct-camelcase-functions
+trigger: "When defining a new function"
+confidence: 0.9
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Camelcase Functions
+
+## Action
+
+Name the function using camelCase
+
+## Evidence
+
+- Pattern in namingConventions.functions: camelCase
+
+---
+id: agentic-workstation-instinct-pascalcase-classes
+trigger: "When defining a new class"
+confidence: 0.9
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Pascalcase Classes
+
+## Action
+
+Name the class using PascalCase
+
+## Evidence
+
+- Pattern in namingConventions.classes: PascalCase
+
+---
+id: agentic-workstation-instinct-screaming-constants
+trigger: "When declaring a constant"
+confidence: 0.9
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Screaming Constants
+
+## Action
+
+Name the constant using SCREAMING_SNAKE_CASE
+
+## Evidence
+
+- Pattern in namingConventions.constants: SCREAMING_SNAKE_CASE
+
+---
+id: agentic-workstation-instinct-relative-imports
+trigger: "When importing modules within the project"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Relative Imports
+
+## Action
+
+Use relative import paths
+
+## Evidence
+
+- Pattern in importStyle: relative
+
+---
+id: agentic-workstation-instinct-named-exports
+trigger: "When exporting modules or functions"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Named Exports
+
+## Action
+
+Use named exports
+
+## Evidence
+
+- Pattern in exportStyle: named
+
+---
+id: agentic-workstation-instinct-typescript
+trigger: "When writing new code"
+confidence: 0.9
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Typescript
+
+## Action
+
+Write code in TypeScript
+
+## Evidence
+
+- Pattern in language: TypeScript
+
+---
+id: agentic-workstation-instinct-try-catch-errors
+trigger: "When handling errors in code"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Try Catch Errors
+
+## Action
+
+Use try-catch blocks for error handling
+
+## Evidence
+
+- Pattern in errorHandling.style: try-catch
+
+---
+id: agentic-workstation-instinct-custom-error-classes
+trigger: "When defining error types"
+confidence: 0.8
+domain: code-style
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Custom Error Classes
+
+## Action
+
+Implement custom error classes
+
+## Evidence
+
+- Pattern in errorHandling.customErrorClasses: true
+
+---
+id: agentic-workstation-instinct-git-conventional-commits
+trigger: "When writing a git commit message"
+confidence: 0.9
+domain: git
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Git Conventional Commits
+
+## Action
+
+Use the conventional commit format with a prefix (e.g., feat: ...)
+
+## Evidence
+
+- Pattern in commits.type: conventional
+- Example: feat: adopt McQueenyML DocOps harness
+
+---
+id: agentic-workstation-instinct-git-feat-prefix
+trigger: "When committing a new feature"
+confidence: 0.8
+domain: git
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Git Feat Prefix
+
+## Action
+
+Prefix the commit message with 'feat:'
+
+## Evidence
+
+- Pattern in commits.prefixes: feat
+- Example: feat: adopt McQueenyML DocOps harness
+
+---
+id: agentic-workstation-instinct-git-commit-length
+trigger: "When writing a commit message"
+confidence: 0.7
+domain: git
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Git Commit Length
+
+## Action
+
+Keep the commit message concise (around 37 characters on average)
+
+## Evidence
+
+- Pattern in commits.averageLength: 37
+
+---
+id: agentic-workstation-instinct-single-package-structure
+trigger: "When adding new folders or modules"
+confidence: 0.8
+domain: architecture
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Single Package Structure
+
+## Action
+
+Organize them under a single-package structure, typically within 'src'
+
+## Evidence
+
+- Pattern in folderStructure.type: single-package
+- srcLayout includes 'components'
+
+---
+id: agentic-workstation-instinct-type-based-organization
+trigger: "When organizing modules"
+confidence: 0.8
+domain: architecture
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Type Based Organization
+
+## Action
+
+Group modules by type (e.g., components, utils)
+
+## Evidence
+
+- Pattern in moduleOrganization: type-based
+
+---
+id: agentic-workstation-instinct-mixed-test-location
+trigger: "When adding or locating tests"
+confidence: 0.7
+domain: testing
+source: repo-analysis
+source_repo: Kadenvh/agentic-workstation
+---
+
+# Agentic Workstation Instinct Mixed Test Location
+
+## Action
+
+Place tests in mixed locations (not strictly separated from source code)
+
+## Evidence
+
+- Pattern in testLocation: mixed
+
