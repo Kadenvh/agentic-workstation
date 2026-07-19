@@ -49,7 +49,7 @@ The frontend (`src/App.tsx`) fetches all data on mount via `loadAllData()`, then
 |-----------|----------|-----------------|
 | `App.tsx` (`syncDynamicData`) | 5 s | `/api/tasks`, `/api/a2a/messages`, `/api/services`, `/api/workflows` |
 | `Dashboard.tsx` | 15 s | `/api/harness`, `/api/harness/missions` |
-| `Observability.tsx` | 6 s | `/api/metrics`, `/api/observability/perf` |
+| `Observability.tsx` (Lab) | 6 s | `/api/metrics`, `/api/observability/perf` |
 | `Scheduler.tsx` | 30 s | `/api/schedules` |
 
 ## Canonical DocOps Adapter
@@ -130,12 +130,12 @@ The frontend is a single-page React application with no routing library. Navigat
 | `AgentConsole.tsx` | Agent roster, permission management, trust scores |
 | `A2AConsole.tsx` | Agent-to-agent message log and composition |
 | `MCPConsole.tsx` | MCP server management, profile configuration, tool testing |
-| `TaskConsole.tsx` | Task creation, dispatch, log viewing |
+| `TaskConsole.tsx` | Lab-only sandbox task creation, dispatch, and log viewing |
 | `ApprovalCenter.tsx` | Lab-only sandbox diff approvals and delegated command authorization |
 | `Scheduler.tsx` | Read-only DocOps schedule state, controls, and native check evidence |
 | `ServiceCatalog.tsx` | Container service lifecycle (start/stop/rebuild) |
 | `SecurityPolicy.tsx` | Audit log viewer, containment policy toggles |
-| `Observability.tsx` | Performance heatmaps, chaos engineering, resource trends |
+| `Observability.tsx` | Lab-only simulated heatmaps, chaos controls, and resource trends |
 | `DocCenter.tsx` | Static help page with WSL2/Docker Desktop setup guide and FAQ |
 | `WorkflowComposer.tsx` | Visual workflow designer with D3-based node graph |
 

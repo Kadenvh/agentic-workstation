@@ -192,9 +192,9 @@ export default function Observability() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[#141414] pb-5 select-none">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-[#141414] font-serif italic">Observability Dashboard</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-[#141414] font-serif italic">Simulated Metrics</h1>
             <span className="px-1.5 py-0.5 bg-sky-100 text-sky-800 text-[9px] font-extrabold border border-sky-300 font-mono tracking-widest uppercase rounded-none">
-              PROFILER ACTIVE
+              GENERATED DATA
             </span>
             {perfData?.chaosActive && (
               <span className="px-1.5 py-0.5 bg-red-100 text-red-800 text-[9px] font-extrabold border border-red-300 font-mono tracking-widest uppercase animate-pulse">
@@ -203,7 +203,7 @@ export default function Observability() {
             )}
           </div>
           <p className="text-gray-600 text-xs font-mono mt-1 uppercase tracking-wider">
-            Profiling trace timelines, multi-agent latency, worker CPU/RAM consumption, and microservice healthmaps.
+            Lab-generated trace timelines, latency, resource consumption, and service healthmaps.
           </p>
         </div>
         
@@ -227,7 +227,7 @@ export default function Observability() {
                 : 'text-gray-700 hover:bg-black/5'
             }`}
           >
-            <Activity size={12} /> Transaction Trace logs
+            <Activity size={12} /> Simulated Trace Logs
           </button>
         </div>
       </div>

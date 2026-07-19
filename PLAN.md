@@ -12,7 +12,7 @@ MISSIONS — has no dedicated cockpit of its own. This app's real bones fit that
 | Agent Consoles + A2A Router (sim) | Crew registry (`workers/crew.registry.json`) + A2A handoff packets (`tools/docops.py handoff`) |
 | HERMES scheduler (REAL state) | scheduled native DocOps health checks now; compression and drift workers only after upstream authority contracts |
 | Workspaces/Explorer & Wiki (REAL file I/O) | the McQueenyML long-term-memory docs as the browsable workspace |
-| Observability tab (sim) | DocOps mission feed + `docs_validator_pass` metrics (already in Prometheus) |
+| Lab simulated metrics | DocOps mission feed + `docs_validator_pass` metrics (already in Prometheus) |
 | MCP Gateway (sim) | actual MCP profile management for crew workers |
 
 Phasing (each slice replaces one simulated surface with the DocOps-real equivalent; nothing
@@ -22,7 +22,8 @@ test-run evidence into a primary read-only review surface - **complete**. **W2b*
 Crew mutation proposals behind the human gate - pending an upstream result contract that includes
 target paths, reviewed baselines, and patches. **W3a** HERMES drives real read-only native DocOps
 checks - **complete**. **W3b** scheduled curation or worker runs remains gated on upstream authority.
-**W4** retire remaining simulations or keep them explicitly under `Lab`.
+**W4a** keeps task runs and generated metrics explicitly named under `Lab` - **complete**.
+**W4b** retires or replaces the remaining simulations as real authority contracts become available.
 Coordination: `C:/McQueenyML/plans/MISSIONS.md` owns the DocOps side; this file owns the
 workstation side. Gemini agent-runs + Langfuse tracing stay as-is (real already).
 
@@ -39,8 +40,9 @@ workstation side. Gemini agent-runs + Langfuse tracing stay as-is (real already)
 - [x] Seeded task diffs and their mutation controls are explicitly isolated as `Sandbox Approvals`.
 - [ ] Extend the Crew result schema with exact mutation proposals before connecting it to apply controls.
 - [x] Replace the simulated scheduler with a timezone-aware native DocOps health check and bounded evidence history.
+- [x] Keep sandbox task runs and generated metrics explicitly named and grouped under `Lab`.
 - [ ] Add scheduled curation or worker jobs only after McQueenyML defines their mutation and authority contracts.
-- [ ] Replace or retire simulated observability, MCP, A2A, service, and workflow state.
+- [ ] Replace or retire simulated MCP, A2A, service, and workflow state.
 
 ## Hardening backlog (audit 2026-07-09)
 

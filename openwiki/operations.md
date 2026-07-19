@@ -14,11 +14,21 @@ The `docker-compose.yml` defines three services:
 
 Postgres is compose-internal only, avoiding collision with the host Postgres service on 5432.
 
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 # Confirm MCQUEENYML_HOST_ROOT and fill optional Gemini/Langfuse settings
-docker compose up -d --build
+pwsh -NoProfile -File tools/deploy.ps1
 ```
+
+`tools/deploy.ps1` validates Compose, builds the `agent-workstation` image, and recreates only
+that service. Existing Langfuse containers are left untouched. Use `-BuildOnly` to stop after the
+image build or `-NoCache` to force a clean build.
+
+For build reproducibility in non-interactive sessions, the helper creates an empty Docker client
+configuration under a uniquely named system temporary directory and points `USERPROFILE`, `HOME`,
+and `DOCKER_CONFIG` there only for the build. It restores the process environment and removes the
+directory before deployment. The global Docker configuration and credential store are not changed
+or copied.
 
 ### Langfuse Provisioning
 
@@ -104,11 +114,11 @@ The tracing implementation is a lightweight module with no SDK dependency — it
 - Creates a Langfuse trace + generation pair with model name, input/output, token usage, and metadata (taskId, taskTitle, project)
 - Is called fire-and-forget (`void traceGeneration(...)`) after every real Gemini API call in `server/agents.ts`
 
-## Observability
+## Lab: Simulated Metrics
 
 ### Metrics Generation
 
-The server generates procedural metrics in `server.ts` using sinusoidal functions seeded by a monotonically increasing `metricSeconds` counter:
+The Lab metrics view generates procedural data in `server.ts` using sinusoidal functions seeded by a monotonically increasing `metricSeconds` counter. It is not an operational telemetry source:
 
 - **`/api/metrics`** — 15-point CPU/memory/network arrays, queue depth (count of pending+running tasks), active agents, running containers, service health map
 - **`/api/observability/perf`** — 12-tick history with per-worker latency/CPU/RAM, 8 microservices with status/uptime/latency, 8×8 heatmap (workers × hour slots)
