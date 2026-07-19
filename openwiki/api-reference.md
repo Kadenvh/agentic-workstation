@@ -2,6 +2,25 @@
 
 All endpoints are defined in `server.ts`. The API is a standard Express REST surface with JSON request/response bodies. No authentication is required.
 
+## DocOps Harness
+
+These routes expose the canonical McQueenyML checkout through the read-only adapter in
+`server/harness.ts`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/harness` | Adapter status, capabilities, mission summary, and mounted root |
+| `GET` | `/api/harness/missions` | Validated `ui/public/ops/missions.json` artifact |
+| `GET` | `/api/harness/reviews` | Latest validated Crew result summaries projected by the mission board |
+| `GET` | `/api/harness/reviews/:workerId/:runId` | One validated Crew result with request, report, evidence, and validation details |
+| `GET` | `/api/harness/files?path=...` | List one exposed repository directory |
+| `GET` | `/api/harness/file?path=...` | Read one exposed text file (maximum 1 MB) |
+
+The adapter rejects absolute paths, traversal, symlinks, secrets, credential/key files,
+dependency trees, generated data, caches, and logs. Crew review routes only read mission-projected
+results from `reports/crew-runs/<worker>/`. They expose no approve or write route because the Crew
+result schema does not carry exact mutation proposals.
+
 ## Projects & Workspaces
 
 | Method | Path | Description |
@@ -15,17 +34,20 @@ All endpoints are defined in `server.ts`. The API is a standard Express REST sur
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/workspaces/:projPath/files` | Recursively list files in a workspace (excludes `node_modules`, `.git`, `dist`) |
-| `GET` | `/api/workspaces/:projPath/file?filePath=...` | Read a file's content |
-| `POST` | `/api/workspaces/:projPath/file` | Write/edit a file directly — body: `{ filePath, content }` |
-| `POST` | `/api/workspaces/:projPath/search` | Grep-like search across workspace files — body: `{ query }` |
+| `GET` | `/api/workspaces/:projPath/files` | Recursively list bounded workspace files (excludes `node_modules`, `.git`, `dist`, and symlinks) |
+| `GET` | `/api/workspaces/:projPath/file?filePath=...` | Read a bounded workspace file |
+| `POST` | `/api/workspaces/:projPath/file` | Write a bounded workspace file - body: `{ filePath, content }` |
+| `POST` | `/api/workspaces/:projPath/search` | Search bounded workspace files - body: `{ query }` |
+
+All workspace paths are canonicalized and must remain under both `workspaces/` and the selected
+project root after symlink resolution.
 
 ## Agents
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/agents` | List all agents with their cards, permissions, and status |
-| `POST` | `/api/agents/:id` | Update agent configuration — body: `{ authStatus, permissions }` |
+| `PATCH` | `/api/agents/:id` | Update agent configuration — body: `{ authStatus, permissions }` |
 
 ## Tasks & Approvals
 
@@ -34,10 +56,13 @@ All endpoints are defined in `server.ts`. The API is a standard Express REST sur
 | `GET` | `/api/tasks` | List all tasks |
 | `POST` | `/api/tasks` | Create a task — body: `{ projectId, title, description, agentId, mode, mcpProfileId }` |
 | `POST` | `/api/tasks/:id/run` | Dispatch a task to its agent (async — returns immediately, agent runs in background) |
+| `GET` | `/api/approvals` | Project pending Lab task diffs into the sandbox-approval contract |
+| `POST` | `/api/approvals/:taskId/approve` | Apply one exact diff - body: `{ diffId, allowedCommands }` |
+| `POST` | `/api/approvals/:taskId/reject` | Reject one exact diff - body: `{ diffId, feedback }` |
 | `POST` | `/api/tasks/:id/diffs/:diffId/approve` | Approve a proposed file diff — applies the change to disk |
 | `POST` | `/api/tasks/:id/diffs/:diffId/reject` | Reject a proposed file diff |
-| `POST` | `/api/tasks/:id/commands/:cmdId/approve` | Approve and execute a shell command (returns mock output) |
-| `POST` | `/api/tasks/:id/commands/:cmdId/reject` | Reject a shell command execution |
+| `POST` | `/api/tasks/:id/commands/:cmdId/approve` | Record command authorization for a delegated runner; no shell is executed |
+| `POST` | `/api/tasks/:id/commands/:cmdId/reject` | Reject a proposed command authorization |
 
 ## Workflows
 
@@ -71,13 +96,14 @@ All endpoints are defined in `server.ts`. The API is a standard Express REST sur
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/schedules` | List all scheduled tasks |
-| `POST` | `/api/schedules` | Create a schedule — body: `{ title, cronExpression, agentId, taskConfig }`. `cronExpression: 'one-shot'` schedules 1 minute out; otherwise 2 hours out |
-| `POST` | `/api/schedules/:id/toggle` | Toggle schedule active/paused |
-| `POST` | `/api/schedules/:id/trigger` | Manually trigger a schedule immediately |
-| `DELETE` | `/api/schedules/:id` | Delete a schedule |
+| `GET` | `/api/schedules` | List the registered DocOps checks with status, next run, and bounded history |
+| `POST` | `/api/schedules/:id/toggle` | Pause or resume a schedule; returns the updated schedule, or 404 |
+| `POST` | `/api/schedules/:id/trigger` | Run the native read-only check immediately; returns the completed run, 404 when absent, or 409 when already running |
 
-The scheduler (`server/scheduler.ts`) polls every 10 seconds and triggers any active schedule whose `nextRun` time has passed. After triggering, it increments `nextRun` by 24 hours.
+The scheduler (`server/scheduler.ts`) polls every 10 seconds. `cron-parser` computes the next
+occurrence in the configured timezone. Results come from McQueenyML's native
+`GET /api/agents/docops-check` endpoint and are persisted only after its zero-mutation proof is
+validated. There are no schedule create/delete endpoints and no worker dispatch in this phase.
 
 ## Service Catalog
 
@@ -95,13 +121,15 @@ The scheduler (`server/scheduler.ts`) polls every 10 seconds and triggers any ac
 | `GET` | `/api/audit` | List all audit log entries (most recent first, capped at 500) |
 | `POST` | `/api/audit/clear` | Reset the entire database to seed data |
 
-## Observability & Metrics
+## Lab: Simulated Metrics
+
+These routes expose procedurally generated Lab data. They are not an operational telemetry source.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/observability/chaos` | Toggle chaos engineering mode (injects artificial latency, CPU spikes, and failure rates) |
-| `GET` | `/api/observability/perf` | Detailed performance data: 12-tick history with per-worker latency/CPU/RAM, microservice status, and 8×8 heatmap (workers × time slots) |
-| `GET` | `/api/metrics` | Unified health metrics: CPU/memory arrays (15 points), network I/O, queue depth, active agents, running containers, service health map |
+| `POST` | `/api/observability/chaos` | Toggle simulated stress mode (injects artificial latency, CPU spikes, and failure rates) |
+| `GET` | `/api/observability/perf` | Generated performance data: 12-tick history with per-worker latency/CPU/RAM, simulated service status, and 8×8 heatmap (workers × time slots) |
+| `GET` | `/api/metrics` | Generated health metrics: CPU/memory arrays (15 points), network I/O, queue depth, active agents, simulated containers, and service state |
 | `GET` | `/api/observability/metrics` | Alias for `/api/metrics` |
 
 ## Configuration

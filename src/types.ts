@@ -28,6 +28,156 @@ export interface WorkspaceFile {
   ownerTask?: string;
 }
 
+export type MissionStage = 'todo' | 'active' | 'review' | 'done';
+
+export interface MissionEvidence {
+  severity?: string;
+  message?: string;
+  path?: string;
+  line?: number | null;
+  kind?: string;
+  [key: string]: unknown;
+}
+
+export interface Mission {
+  id: string;
+  title: string;
+  stage: MissionStage;
+  phase: string;
+  type: string;
+  mission_class: string;
+  owner: string;
+  severity: string;
+  summary: string;
+  source: string;
+  paths: string[];
+  evidence: MissionEvidence[];
+  [key: string]: unknown;
+}
+
+export interface CrewMember {
+  id: string;
+  display_name: string;
+  kind: string;
+  state: string;
+  role: string;
+  mission_class: string;
+  path: string;
+  trigger: string;
+  gate: string;
+  description: string;
+  runtime?: {
+    default_mode?: string;
+    candidate_runtime?: string;
+    schedule_state?: string;
+    last_result?: {
+      status?: string;
+      completed_at?: string;
+      summary?: string;
+      recommendation?: string;
+      path?: string;
+    };
+  };
+  last_result?: {
+    status?: string;
+    completed_at?: string;
+    summary?: string;
+    recommendation?: string;
+    path?: string;
+  };
+}
+
+export interface MissionBoard {
+  schema_version: number;
+  generated_at: string;
+  generator: string;
+  stages: Array<{ id: MissionStage; label: string }>;
+  missions: Mission[];
+  crew: CrewMember[];
+  helpers: unknown[];
+  summary: {
+    mission_count: number;
+    manual_count: number;
+    crew_count: number;
+    helper_count: number;
+    failure_count: number;
+    warning_count: number;
+    [key: string]: number;
+  };
+  manual_source?: {
+    path: string;
+    mission_count: number;
+    review_count: number;
+    warnings: MissionEvidence[];
+  };
+}
+
+export interface HarnessStatus {
+  adapter: string;
+  project: string;
+  connected: boolean;
+  readOnly: boolean;
+  authority: boolean;
+  root: string;
+  missionBoard: string;
+  missionBoardModifiedAt?: string;
+  generatedAt?: string;
+  summary?: Record<string, number>;
+  capabilities: string[];
+  error?: string;
+}
+
+export interface HarnessFile {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  lastModified: string;
+}
+
+export interface CrewReviewSummary {
+  id: string;
+  runId: string;
+  workerId: string;
+  displayName: string;
+  role?: string;
+  status: string;
+  mode: string;
+  runtime: string;
+  recommendation: string;
+  summary: string;
+  startedAt?: string;
+  completedAt?: string;
+  missionId?: string;
+  resultPath: string;
+  reportPath?: string;
+  filesChanged: number;
+  validationCount: number;
+  candidateCount: number;
+  mutationProposal: false;
+}
+
+export interface CrewReviewDetail extends CrewReviewSummary {
+  evidence: Array<{ kind: string; path: string }>;
+  mutations: {
+    filesChanged: string[];
+    gitWrites: boolean;
+    githubWrites: boolean;
+  };
+  validation: unknown[];
+  candidateTruthSurfaces: string[];
+  notes: string[];
+  request?: {
+    path: string;
+    requestedBy?: string;
+    requestedAt?: string;
+    inputs?: unknown;
+    constraints?: unknown;
+  };
+  structuredReport?: unknown;
+  reportContent?: string;
+}
+
 export interface AgentCard {
   id: string;
   agentId: string;
@@ -106,20 +256,51 @@ export interface MCPProfile {
   callLogs: { timestamp: string; serverId: string; tool: string; args: string; status: 'success' | 'failed'; durationMs: number }[];
 }
 
+export interface DocOpsFinding {
+  severity: 'fail' | 'warn';
+  message: string;
+  path?: string;
+  line?: number;
+}
+
+export interface DocOpsCheck {
+  name: string;
+  passed: boolean;
+  findings: DocOpsFinding[];
+}
+
+export interface DocOpsCheckSummary {
+  checkCount: number;
+  failureCount: number;
+  warningCount: number;
+}
+
+export interface ScheduleRun {
+  id: string;
+  trigger: 'manual' | 'scheduled';
+  status: 'running' | 'succeeded' | 'failed';
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+  summary?: DocOpsCheckSummary;
+  checks?: DocOpsCheck[];
+  error?: string;
+}
+
 export interface ScheduledTask {
   id: string;
   title: string;
-  cronExpression: string; // or "one-shot"
+  description: string;
+  cronExpression: string;
+  timezone: string;
   lastRun?: string;
   nextRun?: string;
-  status: 'active' | 'paused' | 'completed';
-  agentId: string;
-  taskConfig: {
-    projectId: string;
-    title: string;
-    description: string;
-    mode: string;
+  status: 'active' | 'paused';
+  job: {
+    kind: 'docops-check';
+    strict: boolean;
   };
+  history: ScheduleRun[];
 }
 
 export interface ContainerService {
@@ -174,6 +355,7 @@ export interface SystemMetrics {
 export interface ApprovalRequest {
   id: string;
   taskId: string;
+  diffId: string;
   projectId: string;
   title: string;
   createdTime: string;
@@ -183,18 +365,6 @@ export interface ApprovalRequest {
     originalBlock: string;
     modifiedBlock: string;
   };
-}
-
-export interface AutomationSchedule {
-  id: string;
-  projectId: string;
-  agentId: string;
-  name: string;
-  cronExpression: string;
-  active: boolean;
-  nextRunTime: string;
-  lastRunTime?: string;
-  history?: { id: string; timestamp: string; status: 'success' | 'failed'; logs: string }[];
 }
 
 export interface WorkflowStep {

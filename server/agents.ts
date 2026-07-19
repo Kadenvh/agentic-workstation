@@ -4,6 +4,8 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { db } from './db';
 import { Task, Agent, Project } from '../src/types';
 import { traceGeneration } from './langfuse';
+import { resolveExistingPathWithinRoot, resolveWritablePathWithinRoot } from './paths';
+import { applyReviewedDiff } from './review';
 
 // Initialize Gemini Client safely
 let ai: GoogleGenAI | null = null;
@@ -37,7 +39,8 @@ function getFilesRecursively(dir: string, baseDir: string = dir): { path: string
   const list = fs.readdirSync(dir);
   list.forEach(file => {
     const filePath = path.join(dir, file);
-    const stat = fs.statSync(filePath);
+    const stat = fs.lstatSync(filePath);
+    if (stat.isSymbolicLink()) return;
     if (stat && stat.isDirectory()) {
       if (!file.includes('node_modules') && !file.includes('.git') && !file.includes('dist')) {
         results = results.concat(getFilesRecursively(filePath, baseDir));
@@ -87,7 +90,7 @@ export async function runAgentTask(taskId: string): Promise<void> {
     agentId: agent.id
   });
 
-  const projectPath = path.join(WORKSPACES_DIR, project.path);
+  const projectPath = resolveExistingPathWithinRoot(WORKSPACES_DIR, project.path);
   const files = getFilesRecursively(projectPath);
 
   // If we have AI, run actual file synthesis!
@@ -346,26 +349,17 @@ export function applyFileDiff(taskId: string, diffId: string): boolean {
   const project = db.getProjects().find(p => p.id === task.projectId);
   if (!project) return false;
 
-  const filePath = path.join(WORKSPACES_DIR, project.path, diff.file);
   try {
+    const projectPath = resolveExistingPathWithinRoot(WORKSPACES_DIR, project.path);
+    const filePath = resolveWritablePathWithinRoot(projectPath, diff.file);
     // Ensure parent directory exists
     const fileDir = path.dirname(filePath);
     if (!fs.existsSync(fileDir)) {
       fs.mkdirSync(fileDir, { recursive: true });
     }
 
-    let fileContent = '';
-    if (fs.existsSync(filePath)) {
-      fileContent = fs.readFileSync(filePath, 'utf-8');
-    }
-
-    // Verify original content matches or is present
-    if (fileContent.includes(diff.original)) {
-      fileContent = fileContent.replace(diff.original, diff.modified);
-    } else {
-      // Force rewrite/apply if it is a new file or has minor formatting variance
-      fileContent = diff.modified;
-    }
+    const currentContent = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf-8') : null;
+    const fileContent = applyReviewedDiff(currentContent, diff.original, diff.modified);
 
     fs.writeFileSync(filePath, fileContent, 'utf-8');
 
@@ -396,53 +390,27 @@ export function applyFileDiff(taskId: string, diffId: string): boolean {
   }
 }
 
-// Executes an approved command safely
+// Records command authorization. Execution belongs to a separately delegated runner.
 export function executeApprovedCommand(taskId: string, commandId: string): { success: boolean; output: string } {
   const task = db.getTasks().find(t => t.id === taskId);
   if (!task || !task.commandApprovals) return { success: false, output: 'Task not found' };
 
   const cmd = task.commandApprovals.find(c => c.id === commandId);
-  if (!cmd || cmd.status !== 'pending') return { success: false, output: 'Command not found or already executed' };
+  if (!cmd || cmd.status !== 'pending') return { success: false, output: 'Command not found or already reviewed' };
 
   const project = db.getProjects().find(p => p.id === task.projectId);
   if (!project) return { success: false, output: 'Project not found' };
 
-  // Run command simulation inside container
   cmd.status = 'approved';
-  
-  const mockOutputs: { [key: string]: string } = {
-    'npm run test:crypto': `
-> secure-token-vault@1.0.0 test:crypto
-> node -e "console.log('Testing crypto rotation: OK');"
-
-[PASS] Cryptographic Rotating Salt Test Suite
-  ✓ Epoch calculation boundaries are aligned
-  ✓ Entropy density exceeds standard thresholds (256 bits)
-  ✓ Seed rotation validates correct forward-secrecy values
-
-Test Suites: 1 passed, 1 total
-Tests:       3 passed, 3 total
-Snapshots:   0 total
-Time:        0.18 s, estimated 1 s
-`,
-    'node crawler.js': `
-Data Crawler Initialized v1.1.0
-[HTTP] Scraping targeted URL: https://api.github.com/repos/node/node
-[HTTP] Response status: 200 OK
-[CRAWLER] Structured data pipeline output written. Compiled 24 index cells.
-`
-  };
-
-  const output = mockOutputs[cmd.command] || `[Sandbox CLI] Executing: ${cmd.command}\nCommand ran successfully in isolated environment.\nExit Code: 0\n`;
+  const output = `[Approval Ledger] Authorized: ${cmd.command}\nExecution deferred to a delegated command runner.\n`;
 
   db.updateTask(taskId, {
     commandApprovals: [...task.commandApprovals],
     logs: [
       ...task.logs,
-      `[System Policy] COMMAND RUN AUTHORIZED: "${cmd.command}"`,
-      `[Sandbox Runner] Output:\n${output}`
+      `[System Policy] COMMAND AUTHORIZED: "${cmd.command}"`,
+      '[Delegated Runner] No command runner is attached; execution was not attempted.'
     ],
-    status: 'completed',
     updatedTime: new Date().toISOString()
   });
 
@@ -451,7 +419,7 @@ Data Crawler Initialized v1.1.0
     timestamp: new Date().toISOString(),
     level: 'security',
     category: 'policy',
-    message: `Command execution approved: "${cmd.command}"`,
+    message: `Command authorization recorded: "${cmd.command}"`,
     taskId,
     agentId: task.agentId
   });

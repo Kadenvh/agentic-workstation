@@ -371,36 +371,44 @@ const initialContainerServices: ContainerService[] = [
 
 const initialSchedules: ScheduledTask[] = [
   {
-    id: 'sched-1',
-    title: 'Daily Code Documentation Indexer',
-    cronExpression: '0 2 * * *', // Everyday at 2 AM
-    lastRun: '2026-07-05T02:00:00-07:00',
-    nextRun: '2026-07-07T02:00:00-07:00',
+    id: 'schedule-docops-strict',
+    title: 'DocOps strict health check',
+    description: 'Runs native McQueenyML DocOps checks through the read-only API contract.',
+    cronExpression: '0 8 * * *',
+    timezone: process.env.DOCOPS_SCHEDULE_TIMEZONE || 'America/Chicago',
     status: 'active',
-    agentId: 'agent-openwiki',
-    taskConfig: {
-      projectId: 'proj-1',
-      title: 'Auto Documentation Run',
-      description: 'Trigger OpenWiki scanning to sync all Markdown files and generate a structural system architecture map.',
-      mode: 'propose-only'
-    }
-  },
-  {
-    id: 'sched-2',
-    title: 'Bi-Hourly Git Conflict Detector',
-    cronExpression: '*/120 * * * *', // Every 2 hours
-    lastRun: '2026-07-05T22:00:00-07:00',
-    nextRun: '2026-07-06T00:00:00-07:00',
-    status: 'paused',
-    agentId: 'agent-hermes',
-    taskConfig: {
-      projectId: 'proj-2',
-      title: 'Auto Branch Healthcheck',
-      description: 'Execute Git status validations to notify engineers of upstream branch drift.',
-      mode: 'read-only'
-    }
+    job: { kind: 'docops-check', strict: true },
+    history: []
   }
 ];
+
+function createInitialSchedules(): ScheduledTask[] {
+  return initialSchedules.map(schedule => ({
+    ...schedule,
+    job: { ...schedule.job },
+    history: []
+  }));
+}
+
+function normalizeSchedules(value: unknown): ScheduledTask[] {
+  if (!Array.isArray(value)) return createInitialSchedules();
+  const schedules = value.filter((item): item is ScheduledTask => {
+    if (!item || typeof item !== 'object') return false;
+    const schedule = item as Partial<ScheduledTask>;
+    return typeof schedule.id === 'string'
+      && typeof schedule.title === 'string'
+      && typeof schedule.description === 'string'
+      && typeof schedule.cronExpression === 'string'
+      && typeof schedule.timezone === 'string'
+      && (schedule.status === 'active' || schedule.status === 'paused')
+      && schedule.job?.kind === 'docops-check'
+      && typeof schedule.job.strict === 'boolean';
+  }).map(schedule => ({
+    ...schedule,
+    history: Array.isArray(schedule.history) ? schedule.history.slice(0, 12) : []
+  }));
+  return schedules.length > 0 ? schedules : createInitialSchedules();
+}
 
 const initialAuditLogs: AuditLog[] = [
   {
@@ -701,7 +709,7 @@ export class WorkstationDatabase {
         this.mcpServers = data.mcpServers || [];
         this.mcpProfiles = data.mcpProfiles || [];
         this.containerServices = data.containerServices || [];
-        this.schedules = data.schedules || [];
+        this.schedules = normalizeSchedules(data.schedules);
         this.auditLogs = data.auditLogs || [];
         this.a2aMessages = data.a2aMessages || [];
         this.workflows = data.workflows || [];
@@ -721,7 +729,7 @@ export class WorkstationDatabase {
     this.mcpServers = initialMCPServers;
     this.mcpProfiles = initialMCPProfiles;
     this.containerServices = initialContainerServices;
-    this.schedules = initialSchedules;
+    this.schedules = createInitialSchedules();
     this.auditLogs = initialAuditLogs;
     this.a2aMessages = initialA2AMessages;
     this.workflows = initialWorkflows;
