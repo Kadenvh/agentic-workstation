@@ -90,14 +90,14 @@ npm test        # Adapter and path-boundary regression tests
 
 ## Environment Variables
 
-Defined in `.env.example`:
+Defined in `.env.example` unless the source column says process/deploy only:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GEMINI_API_KEY` | Yes (for real AI) | Google Gemini API key. If unset or `"MY_GEMINI_API_KEY"`, agents run in simulation mode |
 | `APP_URL` | No | Self-referential URL for the service (default: `http://localhost:3000`) |
-| `PORT` | No | Server listen port (default: `3000`, hardcoded in `server.ts`) |
-| `NODE_ENV` | No | `production` or `development` (controls Vite middleware vs static serving) |
+| `PORT` | No | Server listen port; validated integer from `1` through `65535` (default: `3000`) |
+| `NODE_ENV` | Process/deploy only | `production` or `development` (controls Vite middleware vs static serving). Do not put it in `.env`; Docker sets it directly and Vite owns build mode. |
 | `MCQUEENYML_HOST_ROOT` | Docker harness | Host path to the canonical McQueenyML checkout (default: `C:/McQueenyML`) |
 | `MCQUEENYML_ROOT` | Bare-metal harness | McQueenyML path visible to the Node process (default: `C:/McQueenyML`; Docker overrides it with the container mount path) |
 | `MCQUEENYML_API_URL` | DocOps scheduler | Native API base URL (Docker default: `http://host.docker.internal:8000/api`; bare-metal default: `http://127.0.0.1:8000/api`) |
@@ -175,7 +175,6 @@ These are **simulated** — no actual Docker containers are started for these se
 
 - **No auth**: The server exposes all endpoints without authentication. Do not expose it to untrusted networks.
 - **Synchronous DB writes**: Every mutation triggers a full `JSON.stringify` + `fs.writeFileSync` of the entire database. Under heavy use this could cause I/O contention.
-- **Hardcoded port**: `server.ts` uses `const PORT = 3000` regardless of the `PORT` env var.
 - **Simulation vs reality**: The DocOps mission/repository adapter, Crew evidence review, native scheduled DocOps checks, bounded Lab file operations, Gemini API calls, and Langfuse tracing are real. Crew evidence and scheduled checks are read-only and have no mutation action. Container services, MCP tool calls, metrics, and workflow step execution remain simulated under `Lab`. Command approval records authorization only; no runner is attached.
 - **Audit log cap**: The audit log is capped at 500 entries (in-memory `unshift`/`pop`). Old entries are permanently lost.
 - **Security: no auth + bounded lab writes**: The server has no authentication and the lab API can write inside registered `workspaces/`. Ports 3000, 3010, 9090, and 9091 are intentionally published on all host adapters for `frank:<port>` clients. Keep them behind the host firewall and a trusted network. The canonical McQueenyML mount remains read-only.

@@ -20,7 +20,10 @@ import {
 import { MCPServer, Task, Project, ContainerService, AuditLog, Workflow, ApprovalRequest } from './src/types';
 
 const app = express();
-const PORT = 3000;
+const configuredPort = Number(process.env.PORT ?? 3000);
+const PORT = Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535
+  ? configuredPort
+  : 3000;
 
 app.use(express.json());
 
@@ -136,7 +139,7 @@ app.post('/api/projects', (req, res) => {
   if (!fs.existsSync(projDir)) {
     fs.mkdirSync(projDir, { recursive: true });
     // Write sample files
-    fs.writeFileSync(path.join(projDir, 'README.md'), `# ${name}\n\n${description}\n\nGenerated inside Containerized Agent Workstation.`);
+    fs.writeFileSync(path.join(projDir, 'README.md'), `# ${name}\n\n${description}\n\nGenerated inside the DocOps Harness Lab.`);
     fs.mkdirSync(path.join(projDir, 'src'), { recursive: true });
     fs.writeFileSync(path.join(projDir, 'src', 'index.ts'), `// Entry point for ${name}\nconsole.log("Initialized!");\n`);
   }
@@ -1198,7 +1201,7 @@ async function startViteServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Workstation] Server executing on http://localhost:${PORT}`);
+    console.log(`[DocOps Harness] Server executing on http://localhost:${PORT}`);
   });
 }
 

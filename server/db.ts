@@ -649,7 +649,7 @@ console.log('Data Crawler Initialized');
 `);
 
   // Create some Markdown Wiki pages!
-  fs.writeFileSync(path.join(wikiDir, 'Home.md'), `# Containerized Agent Workstation Documentation
+  fs.writeFileSync(path.join(wikiDir, 'Home.md'), `# DocOps Harness Lab Documentation
 Welcome to the local development workspace markdown wiki.
 
 ## Workspace Structures
@@ -660,7 +660,7 @@ This workspace persistent volume is mapped on: \`/workspaces\`.
 
 ## Agent Worksheets
 - **Claude Code**: [Claude Runbook](Claude-Runbook.md)
-- **HERMES Core**: [Automations Index](Automations-Index.md)
+- **Automation Lab**: [Automations Index](Automations-Index.md)
 `);
 
   fs.writeFileSync(path.join(wikiDir, 'Claude-Runbook.md'), `# Claude Code Worker Instructions
@@ -673,7 +673,7 @@ This runbook covers instructions for orchestrating refactoring missions.
 `);
 
   fs.writeFileSync(path.join(wikiDir, 'Automations-Index.md'), `# Automation Jobs Index
-Managed by HERMES Core Scheduler.
+Illustrative Lab records only; these jobs are not connected to the native DocOps scheduler.
 
 1. **Daily Doc Indexer**: Triggers daily OpenWiki scraper.
 2. **Weekly Lint Audit**: Schedules CI tests and logs report summaries.

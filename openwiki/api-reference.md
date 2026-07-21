@@ -92,7 +92,7 @@ project root after symlink resolution.
 | `GET` | `/api/a2a/messages` | List all A2A messages |
 | `POST` | `/api/a2a/messages` | Send a message — body: `{ fromAgent, toAgent, type, content }`. Types: `request`, `response`, `delegate`, `status_update` |
 
-## Schedules (HERMES)
+## DocOps Schedules
 
 | Method | Path | Description |
 |--------|------|-------------|

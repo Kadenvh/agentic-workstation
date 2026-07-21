@@ -97,7 +97,7 @@ export default function Workspaces({ projects, selectedProject, onSelectProject 
       .catch(() => {
         // Fallback offline mock contents if wiki load errors
         const fallbackMocks: { [key: string]: string } = {
-          'Home.md': `# Containerized Agent Workstation Documentation\nWelcome to the local development workspace markdown wiki.\n\n## Workspace Structures\nThis workspace persistent volume is mapped on: \`/workspaces\`.\n\n- **secure-token-vault**: Core cryptographical helpers project.\n- **data-crawler-service**: Backend pipeline engine.\n\n## Agent Worksheets\n- **Claude Code**: [Claude Runbook](Claude-Runbook.md)\n- **HERMES Core**: [Automations Index](Automations-Index.md)`,
+          'Home.md': `# DocOps Harness Lab Documentation\nWelcome to the local sandbox workspace wiki.\n\n## Workspace Structures\nThis workspace persistent volume is mapped on: \`/workspaces\`.\n\n- **secure-token-vault**: Core cryptographical helpers project.\n- **data-crawler-service**: Backend pipeline engine.\n\n## Agent Worksheets\n- **Claude Code**: [Claude Runbook](Claude-Runbook.md)\n- **Automation Lab**: [Automations Index](Automations-Index.md)`,
           'Claude-Runbook.md': `# Claude Code Worker Instructions\nThis runbook covers instructions for orchestrating refactoring missions.\n\n## Guidelines\n1. Always structure modifications as proposed diffs.\n2. Trigger test suites before pushing changes.\n3. Validate memory leak metrics on multi-agent execution branches.`
         };
         setActiveWiki(file);

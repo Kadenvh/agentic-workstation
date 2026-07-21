@@ -1,6 +1,6 @@
 {
-  "name": "Containerized Agent Workstation",
-  "description": "A comprehensive browser-based GUI and containerized runtime for orchestrating, configuring, and executing coding agents, MCP servers, A2A communication, and developer service workflows.",
+  "name": "DocOps Harness",
+  "description": "A local read-only operating surface for McQueenyML missions, repository context, Crew evidence, and native DocOps health checks, with experimental tooling isolated under Lab.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
