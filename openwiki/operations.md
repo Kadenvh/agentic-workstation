@@ -4,20 +4,26 @@
 
 ### Docker Compose (Recommended)
 
-The `docker-compose.yml` defines three services:
+The `docker-compose.yml` defines seven services:
 
 | Service | Container | Host Port | Purpose |
 |---------|-----------|-----------|---------|
 | `agent-workstation` | `agent-workstation-app` | 3000 | The unified server (API + UI) |
-| `langfuse` | `langfuse-server` | 3010 | Langfuse v2 web console |
+| `langfuse` | `langfuse-server` | 3010 | Langfuse v3 web console |
+| `langfuse-worker` | `langfuse-worker` | (internal) | Langfuse asynchronous worker |
 | `langfuse-db` | `langfuse-postgres-db` | (internal) | Postgres 16 storage for Langfuse |
+| `clickhouse` | `langfuse-clickhouse` | (internal) | Langfuse event and analytics storage |
+| `redis` | `langfuse-redis` | (internal) | Langfuse queue and cache |
+| `minio` | `langfuse-minio` | 9090, 9091 | S3-compatible media storage and console |
 
-Postgres is compose-internal only, avoiding collision with the host Postgres service on 5432.
+Postgres, ClickHouse, and Redis are compose-internal. The selected host ports use wildcard
+publishing so local clients resolving `frank` through any adapter can connect.
 
 ```powershell
 Copy-Item .env.example .env
 # Confirm MCQUEENYML_HOST_ROOT and fill optional Gemini/Langfuse settings
 pwsh -NoProfile -File tools/deploy.ps1
+docker compose up -d langfuse langfuse-worker
 ```
 
 `tools/deploy.ps1` validates Compose, builds the `agent-workstation` image, and recreates only
@@ -29,6 +35,9 @@ configuration under a uniquely named system temporary directory and points `USER
 and `DOCKER_CONFIG` there only for the build. It restores the process environment and removes the
 directory before deployment. The global Docker configuration and credential store are not changed
 or copied.
+
+The second command starts Langfuse v3 and automatically starts its four backing-service
+dependencies. All required v3 secrets must be populated in `.env` first.
 
 ### Langfuse Provisioning
 
@@ -52,13 +61,19 @@ The runner stage creates `runtime-state/` and `workspaces/` directories and decl
 
 ### Volume Persistence
 
-| Host Path | Container Path | Purpose |
+| Storage | Container Path | Purpose |
 |-----------|---------------|---------|
 | `./runtime-state` | `/app/runtime-state` | `db.json` — all application state (projects, tasks, agents, schedules, audit logs, workflows) |
 | `./workspaces` | `/app/workspaces` | Physical project directories, source files, and markdown wiki |
 | `${MCQUEENYML_HOST_ROOT}` | `/external-workspaces/mcqueenyml` | Canonical McQueenyML source, mounted read-only |
+| `langfuse-pg-v3-data` | `/var/lib/postgresql/data` | Langfuse relational state |
+| `langfuse-clickhouse-data` | `/var/lib/clickhouse` | Langfuse analytics data |
+| `langfuse-clickhouse-logs` | `/var/log/clickhouse-server` | ClickHouse logs |
+| `langfuse-minio-data` | `/data` | Langfuse event and media objects |
+| `langfuse-redis-data` | `/data` | Redis persistence |
 
-These directories are created automatically on first launch. Deleting them resets the system to seed state.
+These bind mounts and named volumes are created automatically on first launch. Deleting them
+resets the corresponding application or tracing state.
 The McQueenyML mount is external authority and is never initialized, copied, or deleted by the harness.
 
 ### Bare Metal
@@ -75,14 +90,14 @@ npm test        # Adapter and path-boundary regression tests
 
 ## Environment Variables
 
-Defined in `.env.example`:
+Defined in `.env.example` unless the source column says process/deploy only:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GEMINI_API_KEY` | Yes (for real AI) | Google Gemini API key. If unset or `"MY_GEMINI_API_KEY"`, agents run in simulation mode |
 | `APP_URL` | No | Self-referential URL for the service (default: `http://localhost:3000`) |
-| `PORT` | No | Server listen port (default: `3000`, hardcoded in `server.ts`) |
-| `NODE_ENV` | No | `production` or `development` (controls Vite middleware vs static serving) |
+| `PORT` | No | Server listen port; validated integer from `1` through `65535` (default: `3000`) |
+| `NODE_ENV` | Process/deploy only | `production` or `development` (controls Vite middleware vs static serving). Do not put it in `.env`; Docker sets it directly and Vite owns build mode. |
 | `MCQUEENYML_HOST_ROOT` | Docker harness | Host path to the canonical McQueenyML checkout (default: `C:/McQueenyML`) |
 | `MCQUEENYML_ROOT` | Bare-metal harness | McQueenyML path visible to the Node process (default: `C:/McQueenyML`; Docker overrides it with the container mount path) |
 | `MCQUEENYML_API_URL` | DocOps scheduler | Native API base URL (Docker default: `http://host.docker.internal:8000/api`; bare-metal default: `http://127.0.0.1:8000/api`) |
@@ -90,6 +105,10 @@ Defined in `.env.example`:
 | `NEXTAUTH_SECRET` | Langfuse | Min 32 characters for Langfuse session encryption |
 | `NEXTAUTH_URL` | Langfuse | Langfuse public URL (default: `http://localhost:3010`) |
 | `SALT` | Langfuse | Hashing salt for Langfuse API key generation |
+| `ENCRYPTION_KEY` | Langfuse v3 | 64-character hex key for encrypted credentials |
+| `CLICKHOUSE_PASSWORD` | Langfuse v3 | ClickHouse service password |
+| `MINIO_ROOT_PASSWORD` | Langfuse v3 | MinIO root and S3 access secret |
+| `REDIS_AUTH` | Langfuse v3 | Redis authentication secret |
 | `LANGFUSE_PUBLIC_KEY` | Optional | Langfuse project public key for trace ingestion |
 | `LANGFUSE_SECRET_KEY` | Optional | Langfuse project secret key for trace ingestion |
 | `LANGFUSE_HOST` | Optional | Langfuse server URL (default: `http://langfuse:3000` in Docker, `http://localhost:3010` bare-metal) |
@@ -99,9 +118,9 @@ Defined in `.env.example`:
 
 ## Langfuse Integration
 
-The Docker Compose stack uses the existing `langfuse/langfuse:2` web service with Postgres 16
-storage. Environment variables are passed through from `.env` to the workstation container for
-LLM trace ingestion.
+The Docker Compose stack uses Langfuse v3 web and worker images with Postgres 16, ClickHouse,
+Redis, and MinIO backing services. Environment variables are passed through from `.env` to the
+workstation container for LLM trace ingestion.
 
 Tracing is optional - the workstation functions normally without Langfuse keys configured.
 
@@ -156,10 +175,9 @@ These are **simulated** — no actual Docker containers are started for these se
 
 - **No auth**: The server exposes all endpoints without authentication. Do not expose it to untrusted networks.
 - **Synchronous DB writes**: Every mutation triggers a full `JSON.stringify` + `fs.writeFileSync` of the entire database. Under heavy use this could cause I/O contention.
-- **Hardcoded port**: `server.ts` uses `const PORT = 3000` regardless of the `PORT` env var.
 - **Simulation vs reality**: The DocOps mission/repository adapter, Crew evidence review, native scheduled DocOps checks, bounded Lab file operations, Gemini API calls, and Langfuse tracing are real. Crew evidence and scheduled checks are read-only and have no mutation action. Container services, MCP tool calls, metrics, and workflow step execution remain simulated under `Lab`. Command approval records authorization only; no runner is attached.
 - **Audit log cap**: The audit log is capped at 500 entries (in-memory `unshift`/`pop`). Old entries are permanently lost.
-- **Security: no auth + bounded lab writes**: The server has no authentication and the lab API can write inside registered `workspaces/`. Do not expose it to untrusted networks. The harness port is bound to `127.0.0.1`; the canonical McQueenyML mount is read-only.
+- **Security: no auth + bounded lab writes**: The server has no authentication and the lab API can write inside registered `workspaces/`. Ports 3000, 3010, 9090, and 9091 are intentionally published on all host adapters for `frank:<port>` clients. Keep them behind the host firewall and a trusted network. The canonical McQueenyML mount remains read-only.
 
 ## CI: Scheduled OpenWiki Updates
 

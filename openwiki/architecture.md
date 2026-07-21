@@ -2,7 +2,7 @@
 
 ## Single-Port Unified Server
 
-The entire application runs on a single Express server listening on port 3000 (`server.ts`). There is no separate frontend server — the same process serves both the REST API and the web UI.
+The entire application runs on one Express server using the validated `PORT` process variable, with `3000` as the fallback (`server.ts`). There is no separate frontend server - the same process serves both the REST API and the web UI.
 
 ### Development Mode
 
@@ -151,11 +151,11 @@ All state lives in `App.tsx` via `useState`. There is no Redux, Zustand, or cont
 - `services`
 - `workflows`
 
-### Known Component Issues
+### Known Component Constraints
 
-- **`SecurityPolicy.tsx`** references `log.action`, `log.userEmail`, and `log.details` on audit log entries, but the server's `AuditLog` interface defines `{ level, category, message, details, agentId, taskId }`. This mismatch means the audit log panel renders undefined values for `action` and `userEmail`. The component does not currently guard against this shape difference.
-- **`Workspaces.tsx`** attempts to fetch wiki pages from `/api/workspaces/wiki/files` and `/api/workspaces/wiki/file`, but these routes do not exist in `server.ts`. The component falls back to hardcoded mock wiki content when the API calls fail.
-- **No error boundary**: `App.tsx` does not contain a `ViewErrorBoundary` or any React error boundary wrapper. If a component throws during render, the entire cockpit white-screens.
+- **Two audit-log shapes remain**: `SecurityPolicy.tsx` accepts both its older `{action, userEmail, details}` seed shape and the server's `{level, category, message, details, agentId, taskId}` shape. Rendering is guarded, but the shared type and persisted records are not yet normalized.
+- **Sandbox wiki routes are generic workspace routes**: `/api/workspaces/wiki/files` and `/api/workspaces/wiki/file` resolve through the `:projPath` handlers in `server.ts`; they are Lab file APIs, not canonical McQueenyML documentation routes.
+- **Render failures are isolated**: `ViewErrorBoundary` wraps the active view in `App.tsx`, so one component failure does not white-screen the whole harness.
 
 ### Type System (`src/types.ts`)
 
@@ -175,7 +175,7 @@ All domain interfaces are defined in `src/types.ts` and shared between client an
 2. `import { db }` triggers `WorkstationDatabase` constructor → loads/seeds `db.json`, creates workspace files
 3. `startScheduler()` validates cron state and launches the read-only DocOps interval (10-second tick)
 4. Express routes are registered (harness, projects, agents, tasks, approvals, workflows, MCP, A2A, schedules, services, audit, observability, config)
-5. `startViteServer()` integrates Vite middleware (dev) or static serving (prod) and starts listening on port 3000
+5. `startViteServer()` integrates Vite middleware (dev) or static serving (prod) and listens on the validated `PORT` value (default `3000`)
 
 ## Important Design Notes
 

@@ -20,9 +20,9 @@ currently attached.
 | Frontend | React 19 + Vite 6 + Tailwind CSS 4 |
 | AI Engine | `@google/genai` (Gemini API) |
 | State Storage | JSON file (`runtime-state/db.json`) |
-| Tracing | Langfuse v2 (self-hosted via Docker Compose with Postgres) |
+| Tracing | Langfuse v3 (web + worker with Postgres, ClickHouse, Redis, and MinIO) |
 | Visualization | Recharts, D3.js |
-| Deployment | Docker Compose (workstation + Langfuse + Postgres) |
+| Deployment | Docker Compose (workstation + seven-service Langfuse v3 stack) |
 
 ## How to Run
 
@@ -34,11 +34,13 @@ Copy-Item .env.example .env
 # Add Gemini and Langfuse settings only when those optional integrations are needed
 # Set LANGFUSE_INIT_* to headlessly provision the Langfuse org/project/API keys on first boot
 pwsh -NoProfile -File tools/deploy.ps1
+docker compose up -d langfuse langfuse-worker
 ```
 
 The helper builds and recreates only the workstation service. Its build uses a disposable Docker
 client home and does not modify or copy the user's global Docker credential configuration. Use
 `-BuildOnly` for image validation without deployment or `-NoCache` for a clean build.
+The second command starts Langfuse v3 and its Postgres, ClickHouse, Redis, and MinIO dependencies.
 
 - **Workstation UI:** http://localhost:3000
 - **Langfuse Console:** http://localhost:3010 (log in with `LANGFUSE_INIT_USER_EMAIL` / `LANGFUSE_INIT_USER_PASSWORD`)
@@ -88,7 +90,7 @@ The server listens on port **3000** in both modes.
 | `workspaces/` | Physical project directories agents operate on |
 | `C:/McQueenyML` | Default external source authority; mounted read-only in Docker |
 | `Dockerfile` | Multi-stage build (builder → runner) |
-| `docker-compose.yml` | Workstation + existing Langfuse v2/Postgres stack |
+| `docker-compose.yml` | Workstation + Langfuse v3 web, worker, and backing services |
 
 ## Documentation Index
 
@@ -105,4 +107,4 @@ When modifying this codebase:
 3. Check `server/db.ts` for seed data and the persistence layer.
 4. The DocOps dashboard polls `/api/harness` and `/api/harness/missions` every 15 seconds. Evidence Review reads `/api/harness/reviews` and one validated detail route. Schedules call McQueenyML's native read-only check API. Lab state (tasks, A2A messages, services, workflows) is synchronized every 5 seconds via `syncDynamicData()`. Simulated Metrics polls every 6 seconds and Scheduler every 30 seconds.
 5. Agent task execution in `server/agents.ts` has two modes: real Gemini API calls and local simulation fallback. Both must produce proposed diffs that go through the approval workflow. Real Gemini calls are traced to Langfuse via `server/langfuse.ts`.
-6. `PLAN.md` documents the strategic direction (DocOps/MISSIONS operating surface) and the hardening backlog. Check the open security items before exposing the app beyond localhost.
+6. `PLAN.md` documents the strategic direction and hardening backlog. Compose publishes selected ports on all host adapters for `frank:<port>` consumers; keep them behind the host firewall and a trusted network.

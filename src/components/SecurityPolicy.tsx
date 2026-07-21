@@ -97,29 +97,38 @@ export default function SecurityPolicy() {
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 font-mono">
-            {logs.map(log => (
+            {logs.map(log => {
+              // server audit entries are {level, category, message, agentId}; older/manual
+              // entries may carry {action, userEmail, details} — render either shape
+              // (an entry without `action` used to white-screen this whole view)
+              const l = log as any;
+              const action = String(l.action ?? l.category ?? l.level ?? 'event');
+              const who = l.userEmail ?? l.agentId ?? 'system';
+              const details = l.details ?? l.message ?? '';
+              return (
               <div key={log.id} className="bg-zinc-950 border border-zinc-850 p-4 rounded-lg space-y-2 text-[11px] text-gray-400 leading-relaxed">
                 <div className="flex justify-between items-center border-b border-zinc-900 pb-1.5">
                   <div className="flex items-center gap-2">
                     <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold border ${
-                      log.action.includes('REJECT') || log.action.includes('RESET')
+                      action.includes('REJECT') || action.includes('RESET') || action === 'security'
                         ? 'bg-red-500/10 border-red-500/20 text-red-400'
-                        : log.action.includes('APPROVE') || log.action.includes('SAVE')
+                        : action.includes('APPROVE') || action.includes('SAVE')
                         ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
                         : 'bg-zinc-900 border-zinc-800 text-gray-500'
                     }`}>
-                      {log.action.toUpperCase()}
+                      {action.toUpperCase()}
                     </span>
-                    <span className="text-zinc-500 font-semibold text-[10px]">User: {log.userEmail}</span>
+                    <span className="text-zinc-500 font-semibold text-[10px]">User: {who}</span>
                   </div>
                   <span className="text-gray-500 text-[10px]">{new Date(log.timestamp).toLocaleTimeString()}</span>
                 </div>
 
                 <p className="text-gray-300 bg-zinc-900/40 p-2 rounded border border-zinc-850/40">
-                  {log.details}
+                  {details}
                 </p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

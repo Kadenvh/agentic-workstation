@@ -46,7 +46,9 @@ In PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
+# Fill every required Langfuse v3 secret and optional Gemini setting in .env.
 pwsh -NoProfile -File tools/deploy.ps1
+docker compose up -d langfuse langfuse-worker
 docker compose ps
 ```
 
@@ -58,6 +60,11 @@ changed nor copied.
 
 Use `-BuildOnly` to build without recreating the running container, and `-NoCache` when a clean
 image build is required.
+
+Langfuse v3 runs as a web service plus worker backed by Postgres, ClickHouse, Redis, and MinIO.
+Its first boot uses the `LANGFUSE_INIT_*` values to provision the organization, project, admin
+user, and API keypair. Set the workstation's `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to
+that same provisioned pair.
 
 The default compose configuration binds the harness to
 `C:/McQueenyML` at `/external-workspaces/mcqueenyml` with `read_only: true`. Override the host
@@ -74,8 +81,9 @@ Open:
 - DocOps harness: http://localhost:3000
 - Langfuse: http://localhost:3010
 
-The harness port is bound to localhost. The application has no authentication and must not be
-exposed to an untrusted network.
+Compose intentionally publishes the harness, Langfuse, and MinIO ports on all host adapters so
+`frank:<port>` works for local consumers. The harness has no authentication; keep these ports
+bounded by the host firewall and a trusted network or tailnet.
 
 ## Bare-Metal Setup
 

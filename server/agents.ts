@@ -106,7 +106,7 @@ export async function runAgentTask(taskId: string): Promise<void> {
       const filesContext = files.map(f => `### File: ${f.path}\n\`\`\`typescript\n${f.content}\n\`\`\``).join('\n\n');
 
       const prompt = `You are the AI coding agent "${agent.name}" (Type: "${agent.type}").
-You are executing in a Containerized Agent Workstation sandbox on project "${project.name}".
+You are executing in the DocOps Harness Lab sandbox on project "${project.name}".
 Your task is: "${task.title}"
 Task details: "${task.description}"
 

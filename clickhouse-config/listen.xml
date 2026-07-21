@@ -1,0 +1,5 @@
+<!-- IPv6 is unavailable inside this container; the image default listen_host
+     of "::" then binds nothing. Force IPv4 so 8123/9000 actually listen. -->
+<clickhouse>
+    <listen_host>0.0.0.0</listen_host>
+</clickhouse>

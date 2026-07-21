@@ -1,10 +1,10 @@
 # Agent System
 
-This page covers the core domain logic: how agents are configured, how tasks execute, the approval workflow, A2A communication, visual workflows, and the HERMES scheduler.
+This page covers the Lab domain logic: how agent records are configured, how sandbox tasks execute, the approval workflow, A2A communication, visual workflows, and the separate native DocOps scheduler.
 
 ## Agent Roster
 
-Six agents are seeded in `server/db.ts`. Each has a type, capabilities, an `AgentCard` (trust score, signature, public key), and granular permissions.
+Six Lab agent records are seeded in `server/db.ts`. Each has a type, capabilities, an `AgentCard` (trust score, signature, public key), and granular permissions. These records and their authorization labels are workstation experiment state, not proof of a live external executor or McQueenyML authority.
 
 | Agent ID | Name | Type | Auth Status | Key Capabilities |
 |----------|------|------|-------------|-----------------|
@@ -160,7 +160,7 @@ Workflows are multi-step visual pipelines defined in `src/types.ts`. Each `Workf
 
 The visual workflow designer is in `src/components/WorkflowComposer.tsx` (53KB, the largest component), which uses D3 for node-graph rendering.
 
-## HERMES Scheduler (`server/scheduler.ts`)
+## DocOps Scheduler (`server/scheduler.ts`)
 
 The scheduler is a read-only DocOps health runner that starts on server boot:
 
